@@ -40,3 +40,10 @@ npm run dev
 ## License
 
 This project is currently private and under active development.
+
+
+## Environment configuration
+
+Create a local `.env` file from `.env.example` and add your Supabase project URL and publishable anon key. Never commit private service-role keys.
+
+The interface can be explored without Supabase credentials; authentication actions will show a configuration message until the project is connected.

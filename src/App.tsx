@@ -5,11 +5,8 @@ import {
   Check,
   Eye,
   EyeOff,
-  Fingerprint,
   LockKeyhole,
   Mail,
-  Sparkles,
-  Activity,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
@@ -85,12 +82,9 @@ function App() {
 
   return (
     <main className="auth-shell">
-      <div className="ambient ambient-one" />
-      <div className="ambient ambient-two" />
-
       <header className="topbar">
         <a className="brand" href="/" aria-label="VYORA início">
-          <span className="brand-mark"><span /></span>
+          <img className="brand-mark" src="/vyora-logo-original-traced.svg" alt="" />
           <span>VYORA</span>
         </a>
         <a className="top-link" href="https://github.com/LucasViniciusBermudes/VITE-Vyora-Website" target="_blank" rel="noreferrer">
@@ -107,24 +101,10 @@ function App() {
             Entre na sua jornada com a VYORA.
           </p>
 
-          <div className="feature-stack">
-            <div className="feature-item">
-              <span className="feature-icon"><Activity size={18} /></span>
-              <div><strong>Progresso com direção</strong><small>Acompanhe cada conquista da sua jornada.</small></div>
-            </div>
-            <div className="feature-item">
-              <span className="feature-icon"><Fingerprint size={18} /></span>
-              <div><strong>Experiência personalizada</strong><small>Uma plataforma pensada para sua evolução.</small></div>
-            </div>
-          </div>
-
-          <div className="quote-mark">“</div>
-          <p className="manifesto">Não é sobre chegar rápido.<br /><span>É sobre evoluir sempre.</span></p>
         </div>
 
         <div className="form-panel">
           <div className="form-card">
-            <div className="form-symbol"><Sparkles size={19} /></div>
             <div className="form-heading">
               <span className="form-kicker">{isRecovery ? 'RECUPERE SEU ACESSO' : isSignup ? 'COMECE SUA JORNADA' : 'BEM-VINDO DE VOLTA'}</span>
               <h2>{isRecovery ? 'Redefinir senha' : isSignup ? 'Crie sua conta' : 'Acesse sua conta'}</h2>

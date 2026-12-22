@@ -158,7 +158,7 @@ function App() {
         : profile?.account_type === 'personal' ? 'personal' : 'student'
       setRole(resolvedRole)
 
-      if (resolvedRole === 'student') {
+      if (resolvedRole === 'student' || resolvedRole === 'admin') {
         const { data, error: onboardingLoadError } = await supabase
           .from('student_onboarding')
           .select('user_id, training_status, has_personal, goal, training_days, training_location, wants_ai')
@@ -493,7 +493,7 @@ function App() {
     )
   }
 
-  if (session && profileReady && role === 'student' && onboarding) {
+  if (session && profileReady && (role === 'student' || role === 'admin') && onboarding) {
     return (
       <main className="auth-shell app-shell">
         <header className="topbar">

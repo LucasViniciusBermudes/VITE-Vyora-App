@@ -3,19 +3,49 @@ import type { Session } from '@supabase/supabase-js'
 import {
   ArrowRight,
   ArrowUpRight,
+  CalendarDays,
   Check,
+  CheckCircle2,
+  ChevronLeft,
+  Dumbbell,
   Eye,
   EyeOff,
   LockKeyhole,
   LogOut,
   Mail,
+  MapPin,
+  Pencil,
   ShieldCheck,
+  Sparkles,
+  Target,
   UserRound,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
 type View = 'login' | 'signup' | 'recovery' | 'update-password'
 type AccountRole = 'student' | 'personal' | 'admin'
+type TrainingStatus = 'regular' | 'returning' | 'beginner' | 'never'
+type Goal = 'muscle_gain' | 'weight_loss' | 'conditioning' | 'health' | 'other'
+type TrainingLocation = 'gym' | 'home' | 'outdoors' | 'other'
+
+type OnboardingRecord = {
+  user_id: string
+  training_status: TrainingStatus
+  has_personal: boolean
+  goal: Goal
+  training_days: number
+  training_location: TrainingLocation
+  wants_ai: boolean
+}
+
+type OnboardingForm = {
+  training_status: TrainingStatus | ''
+  has_personal: 'yes' | 'no' | ''
+  goal: Goal | ''
+  training_days: string
+  training_location: TrainingLocation | ''
+  wants_ai: 'yes' | 'no' | ''
+}
 
 const roleLabels: Record<AccountRole, string> = {
   student: 'Aluno',
@@ -23,12 +53,49 @@ const roleLabels: Record<AccountRole, string> = {
   admin: 'Administrador',
 }
 
+const statusLabels: Record<TrainingStatus, string> = {
+  regular: 'Treino regularmente',
+  returning: 'Estou voltando a treinar',
+  beginner: 'Sou iniciante',
+  never: 'Nunca treinei',
+}
+
+const goalLabels: Record<Goal, string> = {
+  muscle_gain: 'Ganhar massa muscular',
+  weight_loss: 'Emagrecer',
+  conditioning: 'Melhorar o condicionamento',
+  health: 'Saúde e qualidade de vida',
+  other: 'Outro objetivo',
+}
+
+const locationLabels: Record<TrainingLocation, string> = {
+  gym: 'Academia',
+  home: 'Em casa',
+  outdoors: 'Ao ar livre',
+  other: 'Outro local',
+}
+
+const emptyForm: OnboardingForm = {
+  training_status: '',
+  has_personal: '',
+  goal: '',
+  training_days: '',
+  training_location: '',
+  wants_ai: '',
+}
+
 function App() {
   const [view, setView] = useState<View>('login')
   const [session, setSession] = useState<Session | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [profileReady, setProfileReady] = useState(false)
+  const [profileError, setProfileError] = useState('')
   const [role, setRole] = useState<AccountRole>('student')
+  const [onboarding, setOnboarding] = useState<OnboardingRecord | null>(null)
+  const [onboardingForm, setOnboardingForm] = useState<OnboardingForm>(emptyForm)
+  const [editingOnboarding, setEditingOnboarding] = useState(false)
+  const [savingOnboarding, setSavingOnboarding] = useState(false)
+  const [onboardingError, setOnboardingError] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -63,13 +130,16 @@ function App() {
   useEffect(() => {
     let active = true
 
-    async function loadProfile() {
+    async function loadAccount() {
       if (!supabase || !session?.user) {
         setProfileReady(true)
+        setOnboarding(null)
+        setRole('student')
         return
       }
 
       setProfileReady(false)
+      setProfileError('')
       const [{ data: profile, error: profileError }, { data: roleRecord, error: roleError }] = await Promise.all([
         supabase.from('profiles').select('account_type').eq('id', session.user.id).maybeSingle(),
         supabase.from('user_roles').select('role').eq('user_id', session.user.id).maybeSingle(),
@@ -78,18 +148,45 @@ function App() {
       if (!active) return
 
       if (profileError || roleError) {
-        setError('Sua sessão foi iniciada, mas não foi possível carregar suas permissões. Atualize a página ou entre novamente.')
-        setRole('student')
-      } else {
-        const resolvedRole = roleRecord?.role === 'admin'
-          ? 'admin'
-          : profile?.account_type === 'personal' ? 'personal' : 'student'
-        setRole(resolvedRole)
+        setProfileError('Não foi possível carregar os dados da sua conta. Atualize a página para tentar novamente.')
+        setProfileReady(true)
+        return
       }
+
+      const resolvedRole: AccountRole = roleRecord?.role === 'admin'
+        ? 'admin'
+        : profile?.account_type === 'personal' ? 'personal' : 'student'
+      setRole(resolvedRole)
+
+      if (resolvedRole === 'student') {
+        const { data, error: onboardingLoadError } = await supabase
+          .from('student_onboarding')
+          .select('user_id, training_status, has_personal, goal, training_days, training_location, wants_ai')
+          .eq('user_id', session.user.id)
+          .maybeSingle()
+
+        if (!active) return
+        if (onboardingLoadError) {
+          setProfileError('Não foi possível carregar seu perfil de treino. Tente atualizar a página.')
+        } else {
+          setOnboarding(data as OnboardingRecord | null)
+          if (data) {
+            setOnboardingForm({
+              training_status: data.training_status,
+              has_personal: data.has_personal ? 'yes' : 'no',
+              goal: data.goal,
+              training_days: String(data.training_days),
+              training_location: data.training_location,
+              wants_ai: data.wants_ai ? 'yes' : 'no',
+            })
+          }
+        }
+      }
+
       setProfileReady(true)
     }
 
-    loadProfile()
+    loadAccount()
     return () => { active = false }
   }, [session?.user.id])
 
@@ -119,12 +216,7 @@ function App() {
       return
     }
 
-    if (view === 'signup' && password !== confirmPassword) {
-      setError('As senhas não coincidem. Confira os dois campos.')
-      return
-    }
-
-    if (view === 'update-password' && password !== confirmPassword) {
+    if ((view === 'signup' || view === 'update-password') && password !== confirmPassword) {
       setError('As senhas não coincidem. Confira os dois campos.')
       return
     }
@@ -168,6 +260,60 @@ function App() {
     }
   }
 
+  async function handleOnboardingSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setOnboardingError('')
+
+    if (!supabase || !session?.user) return
+    if (!onboardingForm.training_status || !onboardingForm.has_personal || !onboardingForm.goal ||
+      !onboardingForm.training_days || !onboardingForm.training_location ||
+      (onboardingForm.has_personal === 'no' && !onboardingForm.wants_ai)) {
+      setOnboardingError('Responda todas as perguntas para continuar.')
+      return
+    }
+
+    setSavingOnboarding(true)
+    const payload = {
+      user_id: session.user.id,
+      training_status: onboardingForm.training_status,
+      has_personal: onboardingForm.has_personal === 'yes',
+      goal: onboardingForm.goal,
+      training_days: Number(onboardingForm.training_days),
+      training_location: onboardingForm.training_location,
+      wants_ai: onboardingForm.has_personal === 'no' && onboardingForm.wants_ai === 'yes',
+      updated_at: new Date().toISOString(),
+    }
+
+    const { error: saveError } = await supabase
+      .from('student_onboarding')
+      .upsert(payload, { onConflict: 'user_id' })
+
+    if (saveError) {
+      setOnboardingError('Não foi possível salvar suas respostas. Confira sua conexão e tente novamente.')
+      setSavingOnboarding(false)
+      return
+    }
+
+    setOnboarding(payload)
+    setEditingOnboarding(false)
+    setSavingOnboarding(false)
+  }
+
+  function startEditingOnboarding() {
+    if (onboarding) {
+      setOnboardingForm({
+        training_status: onboarding.training_status,
+        has_personal: onboarding.has_personal ? 'yes' : 'no',
+        goal: onboarding.goal,
+        training_days: String(onboarding.training_days),
+        training_location: onboarding.training_location,
+        wants_ai: onboarding.wants_ai ? 'yes' : 'no',
+      })
+    }
+    setOnboardingError('')
+    setEditingOnboarding(true)
+  }
+
   async function handleSignOut() {
     if (!supabase) return
     setLoading(true)
@@ -175,6 +321,8 @@ function App() {
     if (signOutError) setError('Não foi possível encerrar a sessão. Tente novamente.')
     else {
       setRole('student')
+      setOnboarding(null)
+      setEditingOnboarding(false)
       setView('login')
       setPassword('')
       resetFeedback()
@@ -186,29 +334,228 @@ function App() {
     return <main className="auth-shell"><div className="loading-screen">Preparando sua experiência VYORA...</div></main>
   }
 
-  if (session && profileReady && view !== 'update-password') {
+  if (session && profileReady && profileError) {
+    return (
+      <main className="auth-shell">
+        <header className="topbar">
+          <a className="brand" href="/" aria-label="VYORA início"><img className="brand-mark" src="/vyora-logo-original-traced.svg" alt="" /><span>VYORA</span></a>
+          <button className="logout-button" type="button" onClick={handleSignOut}><LogOut size={15} /> Sair</button>
+        </header>
+        <section className="welcome-panel">
+          <div className="welcome-icon"><ShieldCheck size={24} /></div>
+          <span className="form-kicker">SUA CONTA</span>
+          <h1>Não foi possível<br /><span>carregar.</span></h1>
+          <p className="intro-copy">{profileError}</p>
+        </section>
+      </main>
+    )
+  }
+
+  if (session && profileReady && role === 'student' && (!onboarding || editingOnboarding)) {
+    const isFirstOnboarding = !onboarding
     return (
       <main className="auth-shell app-shell">
         <header className="topbar">
-          <a className="brand" href="/" aria-label="VYORA início">
-            <img className="brand-mark" src="/vyora-logo-original-traced.svg" alt="" />
-            <span>VYORA</span>
-          </a>
-          <button className="logout-button" type="button" onClick={handleSignOut} disabled={loading}>
-            <LogOut size={15} /> Sair
-          </button>
+          <a className="brand" href="/" aria-label="VYORA início"><img className="brand-mark" src="/vyora-logo-original-traced.svg" alt="" /><span>VYORA</span></a>
+          {onboarding && <button className="logout-button" type="button" onClick={() => setEditingOnboarding(false)}><ChevronLeft size={15} /> Voltar ao perfil</button>}
+          {!onboarding && <button className="logout-button" type="button" onClick={handleSignOut} disabled={loading}><LogOut size={15} /> Sair</button>}
+        </header>
+
+        <section className="onboarding-layout">
+          <div className="onboarding-intro">
+            <span className="form-kicker">SUA JORNADA COMEÇA AQUI</span>
+            <h1>Vamos conhecer<br /><span>você.</span></h1>
+            <p>Conte um pouco sobre sua rotina. Assim, a VYORA consegue organizar uma experiência que faça sentido para seus objetivos.</p>
+            <div className="onboarding-progress"><span /><span /><span /></div>
+            <small>PERFIL INICIAL · 1 DE 1</small>
+          </div>
+
+          <form className="onboarding-card" onSubmit={handleOnboardingSubmit}>
+            <div className="form-heading">
+              <span className="form-kicker">{isFirstOnboarding ? 'PRIMEIRO ACESSO' : 'ATUALIZAR INFORMAÇÕES'}</span>
+              <h2>{isFirstOnboarding ? 'Seu perfil de treino' : 'Editar suas respostas'}</h2>
+              <p>Leva menos de 2 minutos.</p>
+            </div>
+
+            <fieldset className="question-group">
+              <legend>1. Como está sua relação com os treinos?</legend>
+              <div className="choice-grid">
+                {([
+                  ['regular', 'Treino regularmente'],
+                  ['returning', 'Estou voltando agora'],
+                  ['beginner', 'Sou iniciante'],
+                  ['never', 'Nunca treinei'],
+                ] as [TrainingStatus, string][]).map(([value, label]) => (
+                  <label className={onboardingForm.training_status === value ? 'choice-card selected' : 'choice-card'} key={value}>
+                    <input type="radio" name="training_status" value={value} checked={onboardingForm.training_status === value} onChange={() => setOnboardingForm({ ...onboardingForm, training_status: value })} />
+                    <span>{label}</span><CheckCircle2 size={16} />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="question-group">
+              <legend>2. Você tem acompanhamento de um personal?</legend>
+              <div className="choice-grid two-columns">
+                <label className={onboardingForm.has_personal === 'yes' ? 'choice-card selected' : 'choice-card'}>
+                  <input type="radio" name="has_personal" checked={onboardingForm.has_personal === 'yes'} onChange={() => setOnboardingForm({ ...onboardingForm, has_personal: 'yes', wants_ai: 'no' })} />
+                  <span>Sim, tenho personal</span><CheckCircle2 size={16} />
+                </label>
+                <label className={onboardingForm.has_personal === 'no' ? 'choice-card selected' : 'choice-card'}>
+                  <input type="radio" name="has_personal" checked={onboardingForm.has_personal === 'no'} onChange={() => setOnboardingForm({ ...onboardingForm, has_personal: 'no' })} />
+                  <span>Não tenho</span><CheckCircle2 size={16} />
+                </label>
+              </div>
+              {onboardingForm.has_personal === 'no' && (
+                <div className="ai-question">
+                  <div className="ai-question-heading"><Sparkles size={17} /><span>Quer conhecer a IA da VYORA para ajudar na sua jornada?</span></div>
+                  <div className="choice-grid two-columns">
+                    <label className={onboardingForm.wants_ai === 'yes' ? 'choice-card selected' : 'choice-card'}>
+                      <input type="radio" name="wants_ai" checked={onboardingForm.wants_ai === 'yes'} onChange={() => setOnboardingForm({ ...onboardingForm, wants_ai: 'yes' })} />
+                      <span>Sim, quero conhecer</span><CheckCircle2 size={16} />
+                    </label>
+                    <label className={onboardingForm.wants_ai === 'no' ? 'choice-card selected' : 'choice-card'}>
+                      <input type="radio" name="wants_ai" checked={onboardingForm.wants_ai === 'no'} onChange={() => setOnboardingForm({ ...onboardingForm, wants_ai: 'no' })} />
+                      <span>Talvez depois</span><CheckCircle2 size={16} />
+                    </label>
+                  </div>
+                  <small>Essa escolha não ativa nenhum plano automaticamente.</small>
+                </div>
+              )}
+            </fieldset>
+
+            <fieldset className="question-group">
+              <legend>3. Qual é seu principal objetivo?</legend>
+              <div className="choice-grid">
+                {([
+                  ['muscle_gain', 'Ganhar massa muscular'],
+                  ['weight_loss', 'Emagrecer'],
+                  ['conditioning', 'Melhorar o condicionamento'],
+                  ['health', 'Saúde e qualidade de vida'],
+                  ['other', 'Outro objetivo'],
+                ] as [Goal, string][]).map(([value, label]) => (
+                  <label className={onboardingForm.goal === value ? 'choice-card selected' : 'choice-card'} key={value}>
+                    <input type="radio" name="goal" value={value} checked={onboardingForm.goal === value} onChange={() => setOnboardingForm({ ...onboardingForm, goal: value })} />
+                    <span>{label}</span><CheckCircle2 size={16} />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="question-group compact-question">
+              <label htmlFor="training-days">4. Quantos dias por semana pretende treinar?</label>
+              <select id="training-days" value={onboardingForm.training_days} onChange={(event) => setOnboardingForm({ ...onboardingForm, training_days: event.target.value })} required>
+                <option value="">Selecione a frequência</option>
+                {[1, 2, 3, 4, 5, 6, 7].map((days) => <option key={days} value={days}>{days} {days === 1 ? 'dia' : 'dias'} por semana</option>)}
+              </select>
+            </div>
+
+            <fieldset className="question-group">
+              <legend>5. Onde você costuma ou pretende treinar?</legend>
+              <div className="choice-grid two-columns">
+                {([
+                  ['gym', 'Academia'],
+                  ['home', 'Em casa'],
+                  ['outdoors', 'Ao ar livre'],
+                  ['other', 'Outro local'],
+                ] as [TrainingLocation, string][]).map(([value, label]) => (
+                  <label className={onboardingForm.training_location === value ? 'choice-card selected' : 'choice-card'} key={value}>
+                    <input type="radio" name="training_location" value={value} checked={onboardingForm.training_location === value} onChange={() => setOnboardingForm({ ...onboardingForm, training_location: value })} />
+                    <span>{label}</span><CheckCircle2 size={16} />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            {onboardingError && <div className="feedback error-feedback" role="alert">{onboardingError}</div>}
+            <button className="submit-button" type="submit" disabled={savingOnboarding}>
+              {savingOnboarding ? 'Salvando suas respostas...' : isFirstOnboarding ? 'Concluir meu perfil' : 'Salvar alterações'}
+              {!savingOnboarding && <ArrowRight size={17} />}
+            </button>
+            <p className="onboarding-privacy"><LockKeyhole size={12} /> Suas respostas ficam vinculadas à sua conta e protegidas.</p>
+          </form>
+        </section>
+        <footer className="page-footer"><span>© 2026 VYORA. Todos os direitos reservados.</span><span>FEITO PARA EVOLUIR <span className="footer-dot">●</span></span></footer>
+      </main>
+    )
+  }
+
+  if (session && profileReady && role === 'student' && onboarding) {
+    return (
+      <main className="auth-shell app-shell">
+        <header className="topbar">
+          <a className="brand" href="/" aria-label="VYORA início"><img className="brand-mark" src="/vyora-logo-original-traced.svg" alt="" /><span>VYORA</span></a>
+          <button className="logout-button" type="button" onClick={handleSignOut} disabled={loading}><LogOut size={15} /> Sair</button>
+        </header>
+
+        <section className="dashboard-layout">
+          <div className="dashboard-heading">
+            <div>
+              <span className="form-kicker">ÁREA DO ALUNO</span>
+              <h1>Olá, <span>bem-vindo.</span></h1>
+              <p>Este é seu espaço na VYORA. Aqui está o resumo do seu perfil inicial.</p>
+            </div>
+            <button className="edit-profile-button" type="button" onClick={startEditingOnboarding}><Pencil size={15} /> Editar perfil</button>
+          </div>
+
+          <div className="dashboard-user-card">
+            <div className="dashboard-avatar"><UserRound size={24} /></div>
+            <div className="dashboard-user-info"><strong>{session.user.email}</strong><span>Aluno VYORA · Perfil inicial concluído</span></div>
+            <CheckCircle2 className="dashboard-check" size={21} />
+          </div>
+
+          <div className="dashboard-section-title"><Target size={18} /><h2>Seu perfil de treino</h2></div>
+          <div className="dashboard-grid">
+            <article className="detail-card">
+              <div className="detail-icon"><Dumbbell size={18} /></div>
+              <span className="detail-label">EXPERIÊNCIA</span>
+              <strong>{statusLabels[onboarding.training_status]}</strong>
+            </article>
+            <article className="detail-card">
+              <div className="detail-icon"><Target size={18} /></div>
+              <span className="detail-label">OBJETIVO PRINCIPAL</span>
+              <strong>{goalLabels[onboarding.goal]}</strong>
+            </article>
+            <article className="detail-card">
+              <div className="detail-icon"><CalendarDays size={18} /></div>
+              <span className="detail-label">FREQUÊNCIA</span>
+              <strong>{onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</strong>
+            </article>
+            <article className="detail-card">
+              <div className="detail-icon"><MapPin size={18} /></div>
+              <span className="detail-label">LOCAL DE TREINO</span>
+              <strong>{locationLabels[onboarding.training_location]}</strong>
+            </article>
+          </div>
+
+          <div className="dashboard-next-step">
+            <div className="next-step-icon"><Sparkles size={20} /></div>
+            <div>
+              <span className="detail-label">ACOMPANHAMENTO</span>
+              <strong>{onboarding.has_personal ? 'Você informou que já tem um personal.' : onboarding.wants_ai ? 'Você demonstrou interesse em conhecer a IA da VYORA.' : 'Você prefere decidir sobre acompanhamento depois.'}</strong>
+              <p>{onboarding.has_personal ? 'Em breve, você poderá conectar seu personal à sua conta.' : 'As opções de acompanhamento serão apresentadas em uma próxima etapa.'}</p>
+            </div>
+          </div>
+        </section>
+        <footer className="page-footer"><span>© 2026 VYORA. Todos os direitos reservados.</span><span>FEITO PARA EVOLUIR <span className="footer-dot">●</span></span></footer>
+      </main>
+    )
+  }
+
+  if (session && profileReady && role !== 'student' && view !== 'update-password') {
+    return (
+      <main className="auth-shell app-shell">
+        <header className="topbar">
+          <a className="brand" href="/" aria-label="VYORA início"><img className="brand-mark" src="/vyora-logo-original-traced.svg" alt="" /><span>VYORA</span></a>
+          <button className="logout-button" type="button" onClick={handleSignOut} disabled={loading}><LogOut size={15} /> Sair</button>
         </header>
         <section className="welcome-panel">
           <div className="welcome-icon"><ShieldCheck size={24} /></div>
           <span className="form-kicker">ACESSO AUTENTICADO</span>
           <h1>Bem-vindo à<br /><span>VYORA.</span></h1>
           <p className="intro-copy">Sua sessão está ativa e sua conta está protegida.</p>
-          <div className="account-summary">
-            <div className="account-avatar"><UserRound size={20} /></div>
-            <div><strong>{session.user.email}</strong><small>{roleLabels[role]}</small></div>
-          </div>
-          <p className="coming-soon">Estamos preparando seu espaço de evolução. As funcionalidades da sua área estarão disponíveis nas próximas etapas.</p>
-          {error && <div className="feedback error-feedback" role="alert">{error}</div>}
+          <div className="account-summary"><div className="account-avatar"><UserRound size={20} /></div><div><strong>{session.user.email}</strong><small>{roleLabels[role]}</small></div></div>
+          <p className="coming-soon">{role === 'admin' ? 'Área administrativa: a estrutura do painel será desenvolvida em uma próxima etapa.' : 'Sua área profissional será desenvolvida em uma próxima etapa.'}</p>
         </section>
         <footer className="page-footer"><span>© 2026 VYORA. Todos os direitos reservados.</span><span>FEITO PARA EVOLUIR <span className="footer-dot">●</span></span></footer>
       </main>

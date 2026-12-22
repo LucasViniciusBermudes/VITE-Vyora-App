@@ -504,7 +504,7 @@ function App() {
         <section className="dashboard-layout">
           <div className="dashboard-heading">
             <div>
-              <span className="form-kicker">ÁREA DO ALUNO</span>
+              <span className="form-kicker">{role === 'admin' ? 'PERFIL DE TESTE · ADMINISTRADOR' : 'ÁREA DO ALUNO'}</span>
               <h1>Olá, <span>bem-vindo.</span></h1>
               <p>Este é seu espaço na VYORA. Aqui está o resumo do seu perfil inicial.</p>
             </div>
@@ -513,7 +513,7 @@ function App() {
 
           <div className="dashboard-user-card">
             <div className="dashboard-avatar"><UserRound size={24} /></div>
-            <div className="dashboard-user-info"><strong>{session.user.email}</strong><span>Aluno VYORA · Perfil inicial concluído</span></div>
+            <div className="dashboard-user-info"><strong>{session.user.email}</strong><span>{role === 'admin' ? 'Administrador · Perfil de teste concluído' : 'Aluno VYORA · Perfil inicial concluído'}</span></div>
             <CheckCircle2 className="dashboard-check" size={21} />
           </div>
 

@@ -2,6 +2,7 @@
 begin;
 
 drop function if exists public.current_app_role();
+drop table if exists private.user_roles;
 
 create table if not exists public.user_roles (
   user_id uuid primary key references auth.users(id) on delete cascade,

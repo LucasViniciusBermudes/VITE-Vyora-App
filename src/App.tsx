@@ -364,7 +364,7 @@ function App() {
     )
   }
 
-  if (session && profileReady && role === 'student' && (!onboarding || editingOnboarding)) {
+  if (session && profileReady && (role === 'student' || role === 'admin') && (!onboarding || editingOnboarding)) {
     const isFirstOnboarding = !onboarding
     return (
       <main className="auth-shell app-shell">

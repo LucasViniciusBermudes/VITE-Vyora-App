@@ -284,9 +284,22 @@ function App() {
       updated_at: new Date().toISOString(),
     }
 
-    const { error: saveError } = await supabase
-      .from('student_onboarding')
-      .upsert(payload, { onConflict: 'user_id' })
+    const { error: saveError } = onboarding
+      ? await supabase
+        .from('student_onboarding')
+        .update({
+          training_status: payload.training_status,
+          has_personal: payload.has_personal,
+          goal: payload.goal,
+          training_days: payload.training_days,
+          training_location: payload.training_location,
+          wants_ai: payload.wants_ai,
+          updated_at: payload.updated_at,
+        })
+        .eq('user_id', session.user.id)
+      : await supabase
+        .from('student_onboarding')
+        .insert(payload)
 
     if (saveError) {
       setOnboardingError('Não foi possível salvar suas respostas. Confira sua conexão e tente novamente.')

@@ -70,9 +70,9 @@ function App() {
       }
 
       setProfileReady(false)
-      const [{ data: profile, error: profileError }, { data: appRole, error: roleError }] = await Promise.all([
+      const [{ data: profile, error: profileError }, { data: roleRecord, error: roleError }] = await Promise.all([
         supabase.from('profiles').select('account_type').eq('id', session.user.id).maybeSingle(),
-        supabase.rpc('current_app_role'),
+        supabase.from('user_roles').select('role').eq('user_id', session.user.id).maybeSingle(),
       ])
 
       if (!active) return
@@ -81,8 +81,8 @@ function App() {
         setError('Sua sessão foi iniciada, mas não foi possível carregar suas permissões. Atualize a página ou entre novamente.')
         setRole('student')
       } else {
-        const resolvedRole = appRole === 'admin' || appRole === 'personal' || appRole === 'student'
-          ? appRole
+        const resolvedRole = roleRecord?.role === 'admin'
+          ? 'admin'
           : profile?.account_type === 'personal' ? 'personal' : 'student'
         setRole(resolvedRole)
       }

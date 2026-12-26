@@ -222,6 +222,7 @@ function App() {
   const [fullName, setFullName] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileSaveMessage, setProfileSaveMessage] = useState('')
+  const [completedExercises, setCompletedExercises] = useState<string[]>([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -794,17 +795,24 @@ function App() {
                     <h2>{displayedWorkout.title}</h2><p>{displayedWorkout.objective}</p>
                     {workout && <div className="workout-draft-actions"><button type="button" className="workout-accept-button" onClick={handleActivateWorkout} disabled={activatingWorkout}>{activatingWorkout ? 'Salvando...' : 'Usar este treino'}</button><button type="button" className="workout-discard-button" onClick={handleDiscardWorkout} disabled={activatingWorkout}>{activeWorkout ? 'Manter o atual' : 'Descartar versão'}</button></div>}
                   </div>
+                  <div className="workout-execution-summary"><CheckCircle2 size={15} /> {completedExercises.length} exercício(s) marcado(s) como concluído(s) nesta visualização.</div>
                   <div className="workout-sessions">
                     {displayedWorkout.sessions.map((trainingSession, index) => (
                       <article className="workout-session-card" key={`${trainingSession.day}-${index}`}>
                         <div className="workout-session-heading"><span className="workout-session-number">0{index + 1}</span><div><span className="detail-label">{trainingSession.day}</span><h3>{trainingSession.focus}</h3></div></div>
                         <div className="workout-exercises">
                           {trainingSession.exercises.map((exercise, exerciseIndex) => (
-                            <div className="workout-exercise workout-exercise-with-image" key={`${exercise.name}-${exerciseIndex}`}>
+                            <div className={completedExercises.includes(`${trainingSession.day}-${exercise.name}-${exerciseIndex}`) ? 'workout-exercise workout-exercise-with-image is-completed' : 'workout-exercise workout-exercise-with-image'} key={`${exercise.name}-${exerciseIndex}`}>
                               <ExerciseImage name={exercise.name} />
                               <div className="workout-exercise-details">
                                 <div className="workout-exercise-title"><strong>{exercise.name}</strong><span>{exercise.sets} séries · {exercise.reps}</span></div>
                                 <p>{exercise.instructions}</p><small><Clock3 size={12} /> Descanso sugerido: {exercise.restSeconds}s</small>
+                                <button type="button" className="exercise-complete-button" aria-pressed={completedExercises.includes(`${trainingSession.day}-${exercise.name}-${exerciseIndex}`)} onClick={() => {
+                                  const exerciseKey = `${trainingSession.day}-${exercise.name}-${exerciseIndex}`
+                                  setCompletedExercises((current) => current.includes(exerciseKey) ? current.filter((item) => item !== exerciseKey) : [...current, exerciseKey])
+                                }}>
+                                  <CheckCircle2 size={14} /> {completedExercises.includes(`${trainingSession.day}-${exercise.name}-${exerciseIndex}`) ? 'Concluído' : 'Marcar como feito'}
+                                </button>
                               </div>
                             </div>
                           ))}

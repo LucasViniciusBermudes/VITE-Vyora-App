@@ -28,6 +28,26 @@ type TrainingStatus = 'regular' | 'returning' | 'beginner' | 'never'
 type Goal = 'muscle_gain' | 'weight_loss' | 'conditioning' | 'health' | 'other'
 type TrainingLocation = 'gym' | 'home' | 'outdoors' | 'other'
 
+type WorkoutExercise = {
+  name: string
+  sets: number
+  reps: string
+  restSeconds: number
+  instructions: string
+}
+type WorkoutSession = {
+  day: string
+  focus: string
+  exercises: WorkoutExercise[]
+  notes: string
+}
+type GeneratedWorkout = {
+  title: string
+  objective: string
+  sessions: WorkoutSession[]
+  safetyNotes: string[]
+}
+
 type OnboardingRecord = {
   user_id: string
   training_status: TrainingStatus
@@ -96,6 +116,9 @@ function App() {
   const [editingOnboarding, setEditingOnboarding] = useState(false)
   const [savingOnboarding, setSavingOnboarding] = useState(false)
   const [onboardingError, setOnboardingError] = useState('')
+  const [workout, setWorkout] = useState<GeneratedWorkout | null>(null)
+  const [generatingWorkout, setGeneratingWorkout] = useState(false)
+  const [workoutError, setWorkoutError] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -313,6 +336,46 @@ function App() {
   }
 
   function startEditingOnboarding() {
+  async function handleGenerateWorkout() {
+    if (!supabase || !session?.user) {
+      setWorkoutError('Sua sessão expirou. Entre novamente para continuar.')
+      return
+    }
+
+    setGeneratingWorkout(true)
+    setWorkoutError('')
+    setWorkout(null)
+
+    try {
+      const { data, error: functionError } = await supabase.functions.invoke('generate-workout', {
+        method: 'POST',
+      })
+
+      if (functionError) {
+        let message = 'Não foi possível gerar seu treino neste momento. Tente novamente.'
+        const context = (functionError as { context?: Response }).context
+        if (context && typeof context.json === 'function') {
+          try {
+            const payload = await context.json() as { error?: string }
+            if (payload.error) message = payload.error
+          } catch {
+            // Keep the safe fallback message when the response is not JSON.
+          }
+        }
+        throw new Error(message)
+      }
+
+      if (!data?.workout) throw new Error('A VYORA AI não retornou um treino válido. Tente novamente.')
+      setWorkout(data.workout as GeneratedWorkout)
+    } catch (generationError) {
+      setWorkoutError(generationError instanceof Error
+        ? generationError.message
+        : 'Ocorreu um erro inesperado. Tente novamente.')
+    } finally {
+      setGeneratingWorkout(false)
+    }
+  }
+
     if (onboarding) {
       setOnboardingForm({
         training_status: onboarding.training_status,
@@ -487,6 +550,95 @@ function App() {
             </button>
             <p className="onboarding-privacy"><LockKeyhole size={12} /> Suas respostas ficam vinculadas à sua conta e protegidas.</p>
           </form>
+        </section>
+        <footer className="page-footer"><span>© 2026 VYORA. Todos os direitos reservados.</span><span>FEITO PARA EVOLUIR <span className="footer-dot">●</span></span></footer>
+      </main>
+    )
+  }
+
+  if (session && profileReady && (role === 'student' || role === 'admin') && onboarding?.wants_ai && !editingOnboarding) {
+    return (
+      <main className="auth-shell app-shell">
+        <header className="topbar">
+          <a className="brand" href="/" aria-label="VYORA início"><img className="brand-mark" src="/vyora-logo-original-traced.svg" alt="" /><span>VYORA</span></a>
+          <div className="trial-header-actions">
+            <button className="logout-button" type="button" onClick={startEditingOnboarding}><Pencil size={15} /> Perfil</button>
+            <button className="logout-button" type="button" onClick={handleSignOut} disabled={loading}><LogOut size={15} /> Sair</button>
+          </div>
+        </header>
+
+        <section className="trial-layout">
+          <div className="trial-heading">
+            <div className="welcome-icon"><Sparkles size={24} /></div>
+            <span className="form-kicker">VYORA INTELLIGENCE · EXPERIÊNCIA EXPERIMENTAL</span>
+            <h1>Seu próximo passo<br /><span>começa aqui.</span></h1>
+            <p>A VYORA AI vai organizar uma sugestão semanal com base nas respostas do seu perfil. Você pode gerar uma nova versão quando quiser.</p>
+            <div className="trial-profile-chips">
+              <span><Target size={14} /> {goalLabels[onboarding.goal]}</span>
+              <span><CalendarDays size={14} /> {onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</span>
+              <span><MapPin size={14} /> {locationLabels[onboarding.training_location]}</span>
+            </div>
+            <button className="submit-button trial-generate-button" type="button" onClick={handleGenerateWorkout} disabled={generatingWorkout}>
+              {generatingWorkout ? 'Preparando seu treino...' : workout ? 'Gerar outra versão' : 'Gerar meu treino'}
+              {!generatingWorkout && <Sparkles size={17} />}
+            </button>
+            {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
+            <p className="onboarding-privacy"><LockKeyhole size={12} /> Seus dados de identificação não são enviados ao modelo de IA.</p>
+          </div>
+
+          <div className="trial-content">
+            {generatingWorkout && (
+              <div className="trial-empty-state">
+                <div className="trial-loader"><Sparkles size={23} /></div>
+                <h2>Montando sua programação</h2>
+                <p>Estamos organizando as sessões de acordo com seu perfil. Isso pode levar alguns instantes.</p>
+              </div>
+            )}
+            {!generatingWorkout && !workout && (
+              <div className="trial-empty-state">
+                <div className="trial-empty-icon"><Dumbbell size={25} /></div>
+                <span className="form-kicker">SUA PROGRAMAÇÃO</span>
+                <h2>Seu treino aparecerá aqui.</h2>
+                <p>Quando estiver pronto, você poderá consultar cada sessão, exercícios, séries, repetições e orientações.</p>
+              </div>
+            )}
+            {!generatingWorkout && workout && (
+              <div className="workout-result">
+                <div className="workout-result-heading">
+                  <span className="form-kicker">PROGRAMAÇÃO GERADA</span>
+                  <h2>{workout.title}</h2>
+                  <p>{workout.objective}</p>
+                </div>
+                <div className="workout-sessions">
+                  {workout.sessions.map((trainingSession, index) => (
+                    <article className="workout-session-card" key={`${trainingSession.day}-${index}`}>
+                      <div className="workout-session-heading">
+                        <span className="workout-session-number">0{index + 1}</span>
+                        <div><span className="detail-label">{trainingSession.day}</span><h3>{trainingSession.focus}</h3></div>
+                      </div>
+                      <div className="workout-exercises">
+                        {trainingSession.exercises.map((exercise, exerciseIndex) => (
+                          <div className="workout-exercise" key={`${exercise.name}-${exerciseIndex}`}>
+                            <div className="workout-exercise-title"><strong>{exercise.name}</strong><span>{exercise.sets} séries · {exercise.reps}</span></div>
+                            <p>{exercise.instructions}</p>
+                            <small>Descanso sugerido: {exercise.restSeconds}s</small>
+                          </div>
+                        ))}
+                      </div>
+                      {trainingSession.notes && <p className="workout-session-note">{trainingSession.notes}</p>}
+                    </article>
+                  ))}
+                </div>
+                {workout.safetyNotes.length > 0 && (
+                  <aside className="workout-safety">
+                    <ShieldCheck size={18} />
+                    <div><strong>Orientações importantes</strong>{workout.safetyNotes.map((note, index) => <p key={index}>{note}</p>)}</div>
+                  </aside>
+                )}
+                <p className="workout-disclaimer">Conteúdo educativo e experimental. Esta sugestão não substitui avaliação individual nem acompanhamento de um profissional de educação física. Interrompa a atividade se sentir dor ou mal-estar.</p>
+              </div>
+            )}
+          </div>
         </section>
         <footer className="page-footer"><span>© 2026 VYORA. Todos os direitos reservados.</span><span>FEITO PARA EVOLUIR <span className="footer-dot">●</span></span></footer>
       </main>

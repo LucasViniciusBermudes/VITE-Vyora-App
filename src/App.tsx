@@ -3,6 +3,13 @@ import type { Session } from '@supabase/supabase-js'
 import {
   ArrowRight,
   ArrowUpRight,
+  Apple,
+  Activity,
+  ChevronRight,
+  Clock3,
+  ImageOff,
+  Save,
+  Utensils,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -23,6 +30,7 @@ import {
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
 type View = 'login' | 'signup' | 'recovery' | 'update-password'
+type AppTab = 'workouts' | 'nutrition' | 'profile'
 type AccountRole = 'student' | 'personal' | 'admin'
 type TrainingStatus = 'regular' | 'returning' | 'beginner' | 'never'
 type Goal = 'muscle_gain' | 'weight_loss' | 'conditioning' | 'health' | 'other'
@@ -104,6 +112,61 @@ const emptyForm: OnboardingForm = {
   wants_ai: '',
 }
 
+type WgerImage = { image: string; license_title?: string; license_author?: string; license_author_url?: string; license_object_url?: string; is_main?: boolean }
+type WgerExercise = { name?: string; translations?: { name?: string }[]; images?: WgerImage[] }
+let wgerExercisesRequest: Promise<WgerExercise[]> | null = null
+
+function normalizeExerciseName(value: string) {
+  return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim()
+}
+
+async function getWgerExercises() {
+  if (!wgerExercisesRequest) {
+    wgerExercisesRequest = fetch('https://wger.de/api/v2/exerciseinfo/?language=2&limit=200')
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Exercise catalog unavailable')
+        const payload = await response.json() as { results?: WgerExercise[] }
+        return payload.results ?? []
+      })
+      .catch(() => {
+        wgerExercisesRequest = null
+        return []
+      })
+  }
+  return wgerExercisesRequest
+}
+
+function ExerciseImage({ name }: { name: string }) {
+  const [match, setMatch] = useState<WgerImage | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const requested = normalizeExerciseName(name)
+    getWgerExercises().then((items) => {
+      if (!active) return
+      const found = items.find((item) => {
+        const candidates = [item.name, ...(item.translations ?? []).map((translation) => translation.name)].filter(Boolean) as string[]
+        return candidates.some((candidate) => {
+          const normalized = normalizeExerciseName(candidate)
+          return normalized === requested || normalized.includes(requested) || requested.includes(normalized)
+        })
+      })
+      const image = found?.images?.find((item) => item.is_main) ?? found?.images?.[0]
+      if (image?.image) setMatch(image)
+      else setFailed(true)
+    })
+    return () => { active = false }
+  }, [name])
+
+  return (
+    <div className="exercise-visual">
+      {match ? <img src={match.image} alt={name} loading="lazy" onError={() => setFailed(true)} /> : <div className="exercise-visual-fallback"><ImageOff size={21} /><span>{failed ? 'Imagem indisponível' : 'Buscando demonstração'}</span></div>}
+      {match?.license_title && <small title={match.license_author ? `Imagem: ${match.license_author}` : 'Imagem do catálogo wger'}>Imagem: {match.license_title}{match.license_author ? ` · ${match.license_author}` : ''}</small>}
+    </div>
+  )
+}
+
 function App() {
   const [view, setView] = useState<View>('login')
   const [session, setSession] = useState<Session | null>(null)
@@ -125,6 +188,10 @@ function App() {
   const [generatingWorkout, setGeneratingWorkout] = useState(false)
   const [activatingWorkout, setActivatingWorkout] = useState(false)
   const [workoutError, setWorkoutError] = useState('')
+  const [activeTab, setActiveTab] = useState<AppTab>('workouts')
+  const [fullName, setFullName] = useState('')
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [profileSaveMessage, setProfileSaveMessage] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -170,7 +237,7 @@ function App() {
       setProfileReady(false)
       setProfileError('')
       const [{ data: profile, error: profileError }, { data: roleRecord, error: roleError }] = await Promise.all([
-        supabase.from('profiles').select('account_type').eq('id', session.user.id).maybeSingle(),
+        supabase.from('profiles').select('account_type, full_name').eq('id', session.user.id).maybeSingle(),
         supabase.from('user_roles').select('role').eq('user_id', session.user.id).maybeSingle(),
       ])
 
@@ -186,6 +253,7 @@ function App() {
         ? 'admin'
         : profile?.account_type === 'personal' ? 'personal' : 'student'
       setRole(resolvedRole)
+      setFullName(profile?.full_name ?? '')
 
       if (resolvedRole === 'student' || resolvedRole === 'admin') {
         const { data, error: onboardingLoadError } = await supabase
@@ -464,6 +532,23 @@ function App() {
     setEditingOnboarding(true)
   }
 
+  async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !session?.user) return
+    setSavingProfile(true)
+    setProfileSaveMessage('')
+    const { error: saveError } = await supabase
+      .from('profiles')
+      .update({ full_name: fullName.trim() || null })
+      .eq('id', session.user.id)
+    setSavingProfile(false)
+    if (saveError) {
+      setProfileSaveMessage('Não foi possível salvar seu nome. Tente novamente.')
+      return
+    }
+    setProfileSaveMessage('Perfil atualizado com sucesso.')
+  }
+
   async function handleSignOut() {
     if (!supabase) return
     setLoading(true)
@@ -640,92 +725,112 @@ function App() {
 
   if (session && profileReady && (role === 'student' || role === 'admin') && onboarding?.wants_ai && !editingOnboarding) {
     return (
-      <main className="auth-shell app-shell">
+      <main className="auth-shell app-shell vyora-app">
         <header className="topbar">
           <a className="brand" href="/" aria-label="VYORA início"><img className="brand-mark" src="/vyora-logo-original-traced.svg" alt="" /><span>VYORA</span></a>
-          <div className="trial-header-actions">
-            <button className="logout-button" type="button" onClick={startEditingOnboarding}><Pencil size={15} /> Perfil</button>
-            <button className="logout-button" type="button" onClick={handleSignOut} disabled={loading}><LogOut size={15} /> Sair</button>
-          </div>
+          <button className="logout-button" type="button" onClick={handleSignOut} disabled={loading}><LogOut size={15} /> Sair</button>
         </header>
 
-        <section className="trial-layout">
-          <div className="trial-heading">
-            <div className="welcome-icon"><Sparkles size={24} /></div>
-            <span className="form-kicker">VYORA INTELLIGENCE · EXPERIÊNCIA EXPERIMENTAL</span>
-            <h1>Seu próximo passo<br /><span>começa aqui.</span></h1>
-            <p>A VYORA AI organiza seu treino com base no perfil. Você pode pedir ajustes, avaliar uma nova versão e só substituir a atual quando aprovar.</p>
-            <div className="trial-profile-chips">
-              <span><Target size={14} /> {goalLabels[onboarding.goal]}</span>
-              <span><CalendarDays size={14} /> {onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</span>
-              <span><MapPin size={14} /> {locationLabels[onboarding.training_location]}</span>
+        {activeTab === 'workouts' && (
+          <section className="trial-layout app-tab-content">
+            <div className="trial-heading">
+              <div className="welcome-icon"><Dumbbell size={24} /></div>
+              <span className="form-kicker">SUA ROTINA · VYORA INTELLIGENCE</span>
+              <h1>Seu próximo passo<br /><span>começa aqui.</span></h1>
+              <p>Acompanhe seu treino ativo, consulte os exercícios e solicite uma nova versão quando quiser ajustar sua programação.</p>
+              <div className="trial-profile-chips">
+                <span><Target size={14} /> {goalLabels[onboarding.goal]}</span>
+                <span><CalendarDays size={14} /> {onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</span>
+                <span><MapPin size={14} /> {locationLabels[onboarding.training_location]}</span>
+              </div>
+              <label className="workout-feedback-label" htmlFor="workout-feedback">O que você gostaria de ajustar? <span>OPCIONAL</span></label>
+              <textarea id="workout-feedback" className="workout-feedback-input" value={workoutFeedback} onChange={(event) => setWorkoutFeedback(event.target.value.slice(0, 600))} maxLength={600} placeholder="Ex.: quero dar mais atenção aos braços ou trocar exercícios que exigem equipamentos que não tenho." />
+              <small className="workout-feedback-count">{workoutFeedback.length}/600 caracteres</small>
+              <button className="submit-button trial-generate-button" type="button" onClick={handleGenerateWorkout} disabled={generatingWorkout || activatingWorkout}>
+                {generatingWorkout ? 'Preparando nova versão...' : workout ? 'Gerar outra versão' : activeWorkout ? 'Ajustar meu treino' : 'Gerar meu treino'}
+                {!generatingWorkout && <Sparkles size={17} />}
+              </button>
+              {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
+              <p className="onboarding-privacy"><LockKeyhole size={12} /> O modelo recebe seu perfil de treino e o ajuste solicitado; evite incluir dados pessoais.</p>
             </div>
-            <label className="workout-feedback-label" htmlFor="workout-feedback">O que você gostaria de ajustar? <span>OPCIONAL</span></label>
-            <textarea id="workout-feedback" className="workout-feedback-input" value={workoutFeedback} onChange={(event) => setWorkoutFeedback(event.target.value.slice(0, 600))} maxLength={600} placeholder="Ex.: quero dar mais atenção aos braços ou trocar exercícios que exigem equipamentos que não tenho." />
-            <small className="workout-feedback-count">{workoutFeedback.length}/600 caracteres</small>
-            <button className="submit-button trial-generate-button" type="button" onClick={handleGenerateWorkout} disabled={generatingWorkout || activatingWorkout}>
-              {generatingWorkout ? 'Preparando nova versão...' : workout ? 'Gerar outra versão' : activeWorkout ? 'Ajustar meu treino' : 'Gerar meu treino'}
-              {!generatingWorkout && <Sparkles size={17} />}
-            </button>
-            {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
-            <p className="onboarding-privacy"><LockKeyhole size={12} /> O modelo recebe seu perfil de treino e o ajuste solicitado; evite incluir dados pessoais.</p>
-          </div>
 
-          <div className="trial-content">
-            {generatingWorkout && (
-              <div className="trial-empty-state">
-                <div className="trial-loader"><Sparkles size={23} /></div>
-                <h2>Montando sua programação</h2>
-                <p>Estamos organizando as sessões de acordo com seu perfil. Isso pode levar alguns instantes.</p>
-              </div>
-            )}
-            {!generatingWorkout && !displayedWorkout && (
-              <div className="trial-empty-state">
-                <div className="trial-empty-icon"><Dumbbell size={25} /></div>
-                <span className="form-kicker">SUA PROGRAMAÇÃO</span>
-                <h2>Seu treino aparecerá aqui.</h2>
-                <p>Quando estiver pronto, você poderá consultar cada sessão, exercícios, séries, repetições e orientações.</p>
-              </div>
-            )}
-            {!generatingWorkout && displayedWorkout && (
-              <div className="workout-result">
-                <div className="workout-result-heading">
-                  <span className="form-kicker">{workout ? 'NOVA VERSÃO · AGUARDANDO SUA APROVAÇÃO' : `TREINO ATIVO${workoutVersion ? ` · VERSÃO ${workoutVersion}` : ''}`}</span>
-                  <h2>{displayedWorkout.title}</h2>
-                  <p>{displayedWorkout.objective}</p>
-                  {workout && <div className="workout-draft-actions"><button type="button" className="workout-accept-button" onClick={handleActivateWorkout} disabled={activatingWorkout}>{activatingWorkout ? 'Salvando...' : 'Usar este treino'}</button><button type="button" className="workout-discard-button" onClick={handleDiscardWorkout} disabled={activatingWorkout}>{activeWorkout ? 'Manter o atual' : 'Descartar versão'}</button></div>}
+            <div className="trial-content">
+              {generatingWorkout && <div className="trial-empty-state"><div className="trial-loader"><Sparkles size={23} /></div><h2>Montando sua programação</h2><p>Estamos organizando as sessões de acordo com seu perfil. Isso pode levar alguns instantes.</p></div>}
+              {!generatingWorkout && !displayedWorkout && <div className="trial-empty-state"><div className="trial-empty-icon"><Dumbbell size={25} /></div><span className="form-kicker">SUA PROGRAMAÇÃO</span><h2>Seu treino aparecerá aqui.</h2><p>Quando estiver pronto, você poderá consultar cada sessão, exercícios, séries, repetições e orientações.</p></div>}
+              {!generatingWorkout && displayedWorkout && (
+                <div className="workout-result">
+                  <div className="workout-result-heading">
+                    <span className="form-kicker">{workout ? 'NOVA VERSÃO · AGUARDANDO SUA APROVAÇÃO' : `TREINO ATIVO${workoutVersion ? ` · VERSÃO ${workoutVersion}` : ''}`}</span>
+                    <h2>{displayedWorkout.title}</h2><p>{displayedWorkout.objective}</p>
+                    {workout && <div className="workout-draft-actions"><button type="button" className="workout-accept-button" onClick={handleActivateWorkout} disabled={activatingWorkout}>{activatingWorkout ? 'Salvando...' : 'Usar este treino'}</button><button type="button" className="workout-discard-button" onClick={handleDiscardWorkout} disabled={activatingWorkout}>{activeWorkout ? 'Manter o atual' : 'Descartar versão'}</button></div>}
+                  </div>
+                  <div className="workout-sessions">
+                    {displayedWorkout.sessions.map((trainingSession, index) => (
+                      <article className="workout-session-card" key={`${trainingSession.day}-${index}`}>
+                        <div className="workout-session-heading"><span className="workout-session-number">0{index + 1}</span><div><span className="detail-label">{trainingSession.day}</span><h3>{trainingSession.focus}</h3></div></div>
+                        <div className="workout-exercises">
+                          {trainingSession.exercises.map((exercise, exerciseIndex) => (
+                            <div className="workout-exercise workout-exercise-with-image" key={`${exercise.name}-${exerciseIndex}`}>
+                              <ExerciseImage name={exercise.name} />
+                              <div className="workout-exercise-details">
+                                <div className="workout-exercise-title"><strong>{exercise.name}</strong><span>{exercise.sets} séries · {exercise.reps}</span></div>
+                                <p>{exercise.instructions}</p><small><Clock3 size={12} /> Descanso sugerido: {exercise.restSeconds}s</small>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        {trainingSession.notes && <p className="workout-session-note">{trainingSession.notes}</p>}
+                      </article>
+                    ))}
+                  </div>
+                  {displayedWorkout.safetyNotes.length > 0 && <aside className="workout-safety"><ShieldCheck size={18} /><div><strong>Orientações importantes</strong>{displayedWorkout.safetyNotes.map((note, index) => <p key={index}>{note}</p>)}</div></aside>}
+                  <p className="workout-disclaimer">Conteúdo educativo e experimental. Esta sugestão não substitui avaliação individual nem acompanhamento de um profissional de educação física. Interrompa a atividade se sentir dor ou mal-estar.</p>
+                  <p className="exercise-image-credit">As imagens são consultadas no catálogo público wger. Cada imagem mantém sua informação de licença e autoria quando fornecida pela fonte.</p>
                 </div>
-                <div className="workout-sessions">
-                  {displayedWorkout.sessions.map((trainingSession, index) => (
-                    <article className="workout-session-card" key={`${trainingSession.day}-${index}`}>
-                      <div className="workout-session-heading">
-                        <span className="workout-session-number">0{index + 1}</span>
-                        <div><span className="detail-label">{trainingSession.day}</span><h3>{trainingSession.focus}</h3></div>
-                      </div>
-                      <div className="workout-exercises">
-                        {trainingSession.exercises.map((exercise, exerciseIndex) => (
-                          <div className="workout-exercise" key={`${exercise.name}-${exerciseIndex}`}>
-                            <div className="workout-exercise-title"><strong>{exercise.name}</strong><span>{exercise.sets} séries · {exercise.reps}</span></div>
-                            <p>{exercise.instructions}</p>
-                            <small>Descanso sugerido: {exercise.restSeconds}s</small>
-                          </div>
-                        ))}
-                      </div>
-                      {trainingSession.notes && <p className="workout-session-note">{trainingSession.notes}</p>}
-                    </article>
-                  ))}
-                </div>
-                {displayedWorkout.safetyNotes.length > 0 && (
-                  <aside className="workout-safety">
-                    <ShieldCheck size={18} />
-                    <div><strong>Orientações importantes</strong>{displayedWorkout.safetyNotes.map((note, index) => <p key={index}>{note}</p>)}</div>
-                  </aside>
-                )}
-                <p className="workout-disclaimer">Conteúdo educativo e experimental. Esta sugestão não substitui avaliação individual nem acompanhamento de um profissional de educação física. Interrompa a atividade se sentir dor ou mal-estar.</p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {activeTab === 'nutrition' && (
+          <section className="app-section-page app-tab-content">
+            <div className="app-page-heading"><span className="form-kicker">NUTRIÇÃO · EM DESENVOLVIMENTO</span><h1>Alimente sua<br /><span>evolução.</span></h1><p>Um espaço para organizar refeições, hábitos e orientações alimentares de forma prática.</p></div>
+            <div className="nutrition-intro-card"><div className="nutrition-icon"><Apple size={24} /></div><div><span className="form-kicker">PRÓXIMA ETAPA</span><h2>Seu espaço de nutrição está chegando.</h2><p>Vamos estruturar esta área com planejamento de refeições, registro diário e acompanhamento. As recomendações serão educativas e não substituirão a avaliação de um nutricionista.</p></div></div>
+            <div className="nutrition-preview-grid">
+              <article className="detail-card"><div className="detail-icon"><Utensils size={18} /></div><span className="detail-label">REFEIÇÕES</span><strong>Organização do dia a dia</strong></article>
+              <article className="detail-card"><div className="detail-icon"><Activity size={18} /></div><span className="detail-label">HÁBITOS</span><strong>Consistência e hidratação</strong></article>
+            </div>
+          </section>
+        )}
+
+        {activeTab === 'profile' && (
+          <section className="app-section-page app-tab-content">
+            <div className="app-page-heading"><span className="form-kicker">SUA CONTA</span><h1>Seu perfil,<br /><span>suas escolhas.</span></h1><p>Atualize suas informações e mantenha sua rotina alinhada aos seus objetivos.</p></div>
+            <div className="profile-editor-card">
+              <div className="profile-card-heading"><div className="dashboard-avatar"><UserRound size={24} /></div><div><strong>{fullName.trim() || 'Seu perfil VYORA'}</strong><span>{session.user.email}</span></div></div>
+              <form onSubmit={handleSaveProfile} className="profile-name-form">
+                <label htmlFor="profile-full-name">Nome completo</label>
+                <input id="profile-full-name" value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={120} placeholder="Como podemos chamar você?" />
+                <button className="submit-button" type="submit" disabled={savingProfile}><Save size={16} /> {savingProfile ? 'Salvando...' : 'Salvar nome'}</button>
+                {profileSaveMessage && <p className="profile-save-message" role="status">{profileSaveMessage}</p>}
+              </form>
+              <div className="dashboard-section-title"><Target size={18} /><h2>Perfil de treino</h2></div>
+              <div className="profile-facts">
+                <div><span>OBJETIVO</span><strong>{goalLabels[onboarding.goal]}</strong></div>
+                <div><span>FREQUÊNCIA</span><strong>{onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</strong></div>
+                <div><span>EXPERIÊNCIA</span><strong>{statusLabels[onboarding.training_status]}</strong></div>
+                <div><span>LOCAL</span><strong>{locationLabels[onboarding.training_location]}</strong></div>
               </div>
-            )}
-          </div>
-        </section>
+              <button className="edit-profile-button profile-edit-onboarding" type="button" onClick={startEditingOnboarding}><Pencil size={15} /> Editar preferências de treino <ChevronRight size={15} /></button>
+            </div>
+          </section>
+        )}
+
+        <nav className="bottom-navigation" aria-label="Navegação principal">
+          <button type="button" className={activeTab === 'workouts' ? 'bottom-nav-item active' : 'bottom-nav-item'} onClick={() => setActiveTab('workouts')}><Dumbbell size={19} /><span>Treinos</span></button>
+          <button type="button" className={activeTab === 'nutrition' ? 'bottom-nav-item active' : 'bottom-nav-item'} onClick={() => setActiveTab('nutrition')}><Apple size={19} /><span>Nutrição</span></button>
+          <button type="button" className={activeTab === 'profile' ? 'bottom-nav-item active' : 'bottom-nav-item'} onClick={() => setActiveTab('profile')}><UserRound size={19} /><span>Perfil</span></button>
+        </nav>
         <footer className="page-footer"><span>© 2026 VYORA. Todos os direitos reservados.</span><span>FEITO PARA EVOLUIR <span className="footer-dot">●</span></span></footer>
       </main>
     )

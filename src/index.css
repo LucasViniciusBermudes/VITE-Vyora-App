@@ -473,3 +473,11 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
   .profile-facts { grid-template-columns: 1fr; }
   .nutrition-intro-card, .profile-editor-card { padding: 20px; }
 }
+
+
+.exercise-complete-button { display: inline-flex; align-items: center; gap: 6px; min-height: 29px; margin-top: 10px; padding: 0 9px; border: 1px solid rgba(65,239,203,.2); border-radius: 6px; color: #a5b5ac; background: rgba(65,239,203,.035); font: 600 8px 'Manrope', sans-serif; cursor: pointer; }
+.exercise-complete-button[aria-pressed="true"] { color: var(--mint); border-color: rgba(65,239,203,.38); background: rgba(65,239,203,.09); }
+.workout-exercise.is-completed .workout-exercise-details > p { color: #6f7e75; }
+.workout-exercise.is-completed .workout-exercise-title strong { color: #8fa097; text-decoration: line-through; text-decoration-color: rgba(65,239,203,.45); }
+.workout-execution-summary { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: #8c9b92; font-size: 9px; }
+.workout-execution-summary svg { color: var(--mint); }

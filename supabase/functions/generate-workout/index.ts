@@ -21,6 +21,12 @@ Deno.serve(
       const userId = ctx.userClaims?.id;
       if (!userId) return json({ error: "Sessão inválida." }, 401);
 
+      let requestBody: { feedback?: unknown } = {};
+      try { requestBody = await req.json(); }
+      catch { return json({ error: "Solicitação inválida." }, 400); }
+      const feedback = typeof requestBody.feedback === "string" ? requestBody.feedback.trim() : "";
+      if (feedback.length > 600) return json({ error: "Sua orientação deve ter no máximo 600 caracteres." }, 400);
+
       const [{ data: profile, error: profileError }, { data: onboarding, error: onboardingError }] =
         await Promise.all([
           ctx.supabase.from("profiles").select("account_type").eq("id", userId).maybeSingle(),
@@ -50,6 +56,13 @@ Deno.serve(
         return json({ error: "A integração com a VYORA AI ainda não está configurada." }, 503);
       }
 
+      const [{ data: activePlan, error: activeError }, { data: latestPlan, error: versionError }] =
+        await Promise.all([
+          ctx.supabase.from("workout_plans").select("workout_data").eq("user_id", userId).eq("status", "active").maybeSingle(),
+          ctx.supabase.from("workout_plans").select("version").eq("user_id", userId).order("version", { ascending: false }).limit(1).maybeSingle(),
+        ]);
+      if (activeError || versionError) return json({ error: "Não foi possível carregar seu treino atual. Tente novamente." }, 500);
+
       const safeProfile = {
         trainingExperience: onboarding.training_status,
         goal: onboarding.goal,
@@ -72,13 +85,14 @@ Regras:
 Perfil anônimo:
 ${JSON.stringify(safeProfile)}`;
 
+      const finalPrompt = prompt + "\n\nTreino atualmente ativo:\n" + JSON.stringify(activePlan?.workout_data ?? null) + "\n\nOrientação do aluno:\n" + (feedback || "Criar uma programação adequada ao perfil, variada em relação ao treino anterior." );
       const geminiResponse = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            contents: [{ role: "user", parts: [{ text: finalPrompt }] }],
             generationConfig: {
               temperature: 0.4,
               responseMimeType: "application/json",
@@ -166,7 +180,21 @@ ${JSON.stringify(safeProfile)}`;
         return json({ error: "O treino gerado não passou pela validação. Tente novamente." }, 502);
       }
 
-      return json({ workout });
+      const { error: clearDraftsError } = await ctx.supabase
+        .from("workout_plans").delete().eq("user_id", userId).eq("status", "draft");
+      if (clearDraftsError) return json({ error: "Não foi possível preparar a nova versão. Tente novamente." }, 500);
+
+      const version = (latestPlan?.version ?? 0) + 1;
+      const { data: savedDraft, error: saveError } = await ctx.supabase
+        .from("workout_plans")
+        .insert({ user_id: userId, version, status: "draft", workout_data: workout })
+        .select("id, version")
+        .single();
+      if (saveError || !savedDraft) {
+        console.error("Unable to save generated workout draft.");
+        return json({ error: "O treino foi gerado, mas não conseguimos salvar a versão. Tente novamente." }, 500);
+      }
+      return json({ workout, workoutId: savedDraft.id, version: savedDraft.version });
     } catch (error) {
       console.error("Unexpected generate-workout failure:", error instanceof Error ? error.name : "unknown");
       return json({ error: "Ocorreu um erro inesperado ao gerar seu treino." }, 500);

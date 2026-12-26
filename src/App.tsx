@@ -120,6 +120,7 @@ function App() {
   const [activeWorkout, setActiveWorkout] = useState<GeneratedWorkout | null>(null)
   const [workoutId, setWorkoutId] = useState<string | null>(null)
   const [workoutVersion, setWorkoutVersion] = useState<number | null>(null)
+  const [pendingWorkoutVersion, setPendingWorkoutVersion] = useState<number | null>(null)
   const [workoutFeedback, setWorkoutFeedback] = useState('')
   const [generatingWorkout, setGeneratingWorkout] = useState(false)
   const [activatingWorkout, setActivatingWorkout] = useState(false)
@@ -395,7 +396,7 @@ function App() {
       if (!data?.workout || !data?.workoutId || !data?.version) throw new Error('A VYORA AI não retornou um treino válido. Tente novamente.')
       setWorkout(data.workout as GeneratedWorkout)
       setWorkoutId(data.workoutId as string)
-      setWorkoutVersion(data.version as number)
+      setPendingWorkoutVersion(data.version as number)
     } catch (generationError) {
       setWorkoutError(generationError instanceof Error
         ? generationError.message
@@ -417,6 +418,8 @@ function App() {
       return
     }
     setActiveWorkout(workout)
+    setWorkoutVersion(pendingWorkoutVersion)
+    setPendingWorkoutVersion(null)
     setWorkout(null)
     setWorkoutId(null)
     setWorkoutFeedback('')
@@ -427,6 +430,7 @@ function App() {
     if (!supabase || !workoutId) {
       setWorkout(null)
       setWorkoutId(null)
+      setPendingWorkoutVersion(null)
       return
     }
     const { error: discardError } = await supabase
@@ -440,6 +444,7 @@ function App() {
     }
     setWorkout(null)
     setWorkoutId(null)
+    setPendingWorkoutVersion(null)
     setWorkoutError('')
   }
 
@@ -471,6 +476,7 @@ function App() {
       setWorkout(null)
       setWorkoutId(null)
       setWorkoutVersion(null)
+      setPendingWorkoutVersion(null)
       setWorkoutFeedback('')
       setEditingOnboarding(false)
       setView('login')
@@ -687,7 +693,7 @@ function App() {
                   <span className="form-kicker">{workout ? 'NOVA VERSÃO · AGUARDANDO SUA APROVAÇÃO' : `TREINO ATIVO${workoutVersion ? ` · VERSÃO ${workoutVersion}` : ''}`}</span>
                   <h2>{displayedWorkout.title}</h2>
                   <p>{displayedWorkout.objective}</p>
-                  {workout && <div className="workout-draft-actions"><button type="button" className="workout-accept-button" onClick={handleActivateWorkout} disabled={activatingWorkout}>{activatingWorkout ? 'Salvando...' : 'Usar este treino'}</button><button type="button" className="workout-discard-button" onClick={handleDiscardWorkout} disabled={activatingWorkout}>Manter o atual</button></div>}
+                  {workout && <div className="workout-draft-actions"><button type="button" className="workout-accept-button" onClick={handleActivateWorkout} disabled={activatingWorkout}>{activatingWorkout ? 'Salvando...' : 'Usar este treino'}</button><button type="button" className="workout-discard-button" onClick={handleDiscardWorkout} disabled={activatingWorkout}>{activeWorkout ? 'Manter o atual' : 'Descartar versão'}</button></div>}
                 </div>
                 <div className="workout-sessions">
                   {displayedWorkout.sessions.map((trainingSession, index) => (

@@ -335,7 +335,6 @@ function App() {
     setSavingOnboarding(false)
   }
 
-  function startEditingOnboarding() {
   async function handleGenerateWorkout() {
     if (!supabase || !session?.user) {
       setWorkoutError('Sua sessão expirou. Entre novamente para continuar.')
@@ -375,6 +374,9 @@ function App() {
       setGeneratingWorkout(false)
     }
   }
+
+
+  function startEditingOnboarding() {
 
     if (onboarding) {
       setOnboardingForm({

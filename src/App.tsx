@@ -668,7 +668,7 @@ function App() {
               {!generatingWorkout && <Sparkles size={17} />}
             </button>
             {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
-            <p className="onboarding-privacy"><LockKeyhole size={12} /> Seus dados de identificação não são enviados ao modelo de IA.</p>
+            <p className="onboarding-privacy"><LockKeyhole size={12} /> O modelo recebe seu perfil de treino e o ajuste solicitado; evite incluir dados pessoais.</p>
           </div>
 
           <div className="trial-content">

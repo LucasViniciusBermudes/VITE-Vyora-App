@@ -87,7 +87,7 @@ ${JSON.stringify(safeProfile)}`;
 
       const finalPrompt = prompt + "\n\nTreino atualmente ativo:\n" + JSON.stringify(activePlan?.workout_data ?? null) + "\n\nOrientação do aluno:\n" + (feedback || "Criar uma programação adequada ao perfil, variada em relação ao treino anterior." );
       const geminiResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

@@ -18,7 +18,7 @@ Deno.serve(
     if (req.method !== "POST") return json({ error: "Método não permitido." }, 405);
 
     try {
-      const userId = ctx.userClaims?.sub;
+      const userId = ctx.userClaims?.id;
       if (!userId) return json({ error: "Sessão inválida." }, 401);
 
       const [{ data: profile, error: profileError }, { data: onboarding, error: onboardingError }] =

@@ -332,3 +332,57 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
   .detail-card { min-height: 125px; }
   .dashboard-user-card { padding: 14px; }
 }
+
+
+/* VYORA AI trial experience */
+.trial-header-actions { display: flex; gap: 9px; }
+.trial-layout { width: min(100%, 1120px); margin: 0 auto; padding: 64px 0 76px; display: grid; grid-template-columns: minmax(260px, .72fr) minmax(0, 1.28fr); gap: 7%; align-items: start; flex: 1; position: relative; z-index: 1; }
+.trial-heading { position: sticky; top: 36px; }
+.trial-heading h1 { font-size: clamp(42px, 4.4vw, 58px); margin: 20px 0 16px; }
+.trial-heading > p:not(.onboarding-privacy) { max-width: 390px; color: #96a39d; font-size: 12px; line-height: 1.8; }
+.trial-profile-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 25px 0 22px; }
+.trial-profile-chips span { display: inline-flex; align-items: center; gap: 7px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; color: #aab8b0; background: #1d2223; font-size: 9px; }
+.trial-profile-chips svg { color: var(--mint); }
+.trial-generate-button { width: 100%; max-width: 330px; }
+.trial-content { min-width: 0; }
+.trial-empty-state { min-height: 360px; padding: 42px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border: 1px solid var(--line); border-radius: 14px; background: #1d2223; }
+.trial-empty-icon, .trial-loader { width: 54px; height: 54px; display: grid; place-items: center; margin-bottom: 24px; color: var(--mint); border: 1px solid rgba(65,239,203,.2); border-radius: 14px; background: rgba(65,239,203,.06); }
+.trial-loader { animation: vyora-pulse 1.5s ease-in-out infinite; }
+.trial-empty-state h2 { color: #e5eee9; font: 600 22px 'Manrope', sans-serif; margin: 15px 0 9px; }
+.trial-empty-state p { max-width: 390px; color: #87958d; font-size: 11px; line-height: 1.8; }
+.workout-result-heading { padding: 27px 29px; border: 1px solid var(--line); border-radius: 12px; background: #1d2223; }
+.workout-result-heading h2 { color: #e8f1eb; font: 650 25px 'Manrope', sans-serif; margin: 12px 0 8px; }
+.workout-result-heading p { color: #96a39d; font-size: 11px; line-height: 1.7; margin: 0; }
+.workout-sessions { display: grid; gap: 12px; margin-top: 13px; }
+.workout-session-card { padding: 22px; border: 1px solid var(--line); border-radius: 11px; background: #1d2223; }
+.workout-session-heading { display: flex; align-items: center; gap: 13px; padding-bottom: 17px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.workout-session-number { color: var(--mint); font: 600 22px 'Manrope', sans-serif; }
+.workout-session-heading h3 { color: #e4eee8; font: 600 15px 'Manrope', sans-serif; margin: 5px 0 0; }
+.workout-exercises { display: grid; }
+.workout-exercise { padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,.045); }
+.workout-exercise:last-child { border-bottom: 0; }
+.workout-exercise-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.workout-exercise-title strong { color: #e1ebe5; font-size: 11px; }
+.workout-exercise-title span { color: var(--mint); font-size: 10px; }
+.workout-exercise p, .workout-session-note { color: #94a198; font-size: 10px; line-height: 1.7; margin: 8px 0 5px; }
+.workout-exercise small { color: #6f7d75; font-size: 9px; }
+.workout-session-note { padding: 11px 12px; border-radius: 7px; background: rgba(65,239,203,.04); margin-bottom: 0; }
+.workout-safety { display: flex; gap: 12px; padding: 18px; margin-top: 13px; border: 1px solid rgba(65,239,203,.17); border-radius: 10px; background: rgba(65,239,203,.035); }
+.workout-safety > svg { flex: 0 0 auto; color: var(--mint); }
+.workout-safety strong { color: #dce9e2; font-size: 11px; }
+.workout-safety p { color: #94a198; font-size: 10px; line-height: 1.7; margin: 8px 0 0; }
+.workout-disclaimer { color: #738078; font-size: 9px; line-height: 1.7; margin: 15px 2px 0; }
+@keyframes vyora-pulse { 50% { opacity: .45; transform: scale(.96); } }
+@media (max-width: 760px) {
+  .trial-layout { grid-template-columns: 1fr; gap: 28px; padding: 42px 0 52px; }
+  .trial-heading { position: static; }
+  .trial-heading h1 { font-size: 46px; }
+  .trial-empty-state { min-height: 270px; padding: 27px; }
+  .workout-result-heading, .workout-session-card { padding: 20px; }
+}
+@media (max-width: 520px) {
+  .trial-header-actions { gap: 6px; }
+  .trial-header-actions .logout-button { padding: 9px 10px; font-size: 10px; }
+  .trial-profile-chips { flex-direction: column; align-items: flex-start; }
+  .trial-generate-button { max-width: none; }
+}

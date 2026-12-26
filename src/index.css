@@ -401,3 +401,75 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
 .workout-discard-button { border: 1px solid var(--line); color: #b7c4bc; background: transparent; }
 .workout-accept-button:disabled, .workout-discard-button:disabled { opacity: .55; cursor: wait; }
 @media (max-width: 520px) { .workout-draft-actions { flex-direction: column; } .workout-accept-button, .workout-discard-button { width: 100%; } }
+
+
+/* VYORA bottom navigation and app sections */
+.vyora-app { padding-bottom: 98px; }
+.app-tab-content { min-height: calc(100vh - 190px); }
+.bottom-navigation {
+  position: fixed; z-index: 20; left: 50%; bottom: 18px; transform: translateX(-50%);
+  display: grid; grid-template-columns: repeat(3, minmax(105px, 1fr)); gap: 5px;
+  width: min(420px, calc(100% - 30px)); padding: 7px;
+  border: 1px solid rgba(225,241,233,.11); border-radius: 15px;
+  background: rgba(25,31,30,.94); box-shadow: 0 14px 45px rgba(0,0,0,.38);
+  backdrop-filter: blur(18px);
+}
+.bottom-nav-item {
+  min-height: 57px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  border: 0; border-radius: 10px; background: transparent; color: #78877f;
+  font: 600 9px 'Manrope', sans-serif; cursor: pointer; transition: background .2s, color .2s;
+}
+.bottom-nav-item.active { color: var(--mint); background: rgba(65,239,203,.09); }
+.bottom-nav-item:hover { color: #dffaf0; }
+.app-section-page { width: min(100% - 48px, 1000px); margin: 0 auto; padding: 58px 0 70px; }
+.app-page-heading { margin-bottom: 28px; }
+.app-page-heading h1 { font-size: clamp(42px, 5vw, 60px); margin: 16px 0 12px; }
+.app-page-heading p { max-width: 520px; color: #96a39d; font-size: 12px; line-height: 1.8; }
+.nutrition-intro-card, .profile-editor-card {
+  padding: 26px; border: 1px solid var(--line); border-radius: 13px; background: #1d2223;
+}
+.nutrition-intro-card { display: flex; gap: 18px; align-items: flex-start; }
+.nutrition-icon { width: 48px; height: 48px; flex: 0 0 auto; display: grid; place-items: center; color: var(--mint); background: rgba(65,239,203,.08); border: 1px solid rgba(65,239,203,.15); border-radius: 12px; }
+.nutrition-intro-card h2 { color: #e5eee9; font: 600 19px 'Manrope', sans-serif; margin: 10px 0; }
+.nutrition-intro-card p { max-width: 620px; color: #91a097; font-size: 11px; line-height: 1.8; }
+.nutrition-preview-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 14px; }
+.profile-card-heading { display: flex; align-items: center; gap: 13px; padding-bottom: 22px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.profile-card-heading strong, .profile-card-heading span { display: block; overflow-wrap: anywhere; }
+.profile-card-heading strong { color: #e8f1eb; font-size: 13px; }
+.profile-card-heading span { color: #829088; font-size: 10px; margin-top: 5px; }
+.profile-name-form { display: grid; gap: 10px; max-width: 460px; padding: 22px 0 5px; }
+.profile-name-form label { color: #dce8e1; font-size: 10px; font-weight: 600; }
+.profile-name-form input { height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; outline: none; color: #e2ece6; background: #181d1e; font: 11px 'Manrope', sans-serif; }
+.profile-name-form input:focus { border-color: rgba(65,239,203,.55); }
+.profile-name-form .submit-button { width: fit-content; min-width: 150px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.profile-save-message { color: var(--mint); font-size: 10px; }
+.profile-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.profile-facts > div { padding: 14px; border: 1px solid rgba(255,255,255,.06); border-radius: 8px; background: #181d1e; }
+.profile-facts span, .profile-facts strong { display: block; }
+.profile-facts span { color: #718078; font-size: 8px; letter-spacing: .12em; margin-bottom: 7px; }
+.profile-facts strong { color: #dce8e1; font-size: 11px; }
+.profile-edit-onboarding { margin-top: 17px; }
+.workout-exercise-with-image { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 15px; align-items: center; }
+.exercise-visual { min-width: 0; }
+.exercise-visual img, .exercise-visual-fallback { width: 112px; height: 88px; object-fit: contain; border: 1px solid rgba(255,255,255,.07); border-radius: 8px; background: #171c1d; }
+.exercise-visual-fallback { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #69776f; }
+.exercise-visual-fallback span { font-size: 7px; }
+.exercise-visual > small { display: block; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #68766e; font-size: 7px; margin-top: 4px; }
+.workout-exercise-details { min-width: 0; }
+.workout-exercise-details > small { display: inline-flex; align-items: center; gap: 5px; }
+.exercise-image-credit { color: #66746c; font-size: 8px; line-height: 1.6; margin-top: 14px; }
+@media (max-width: 760px) {
+  .vyora-app { padding-bottom: 104px; }
+  .app-section-page { width: min(100% - 36px, 600px); padding: 38px 0 50px; }
+  .bottom-navigation { bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100% - 22px); }
+  .bottom-nav-item { min-height: 53px; }
+  .nutrition-preview-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .workout-exercise-with-image { grid-template-columns: 84px minmax(0,1fr); gap: 11px; }
+  .exercise-visual img, .exercise-visual-fallback { width: 84px; height: 78px; }
+  .exercise-visual > small { max-width: 84px; }
+  .workout-exercise-title { align-items: flex-start; flex-direction: column; }
+  .profile-facts { grid-template-columns: 1fr; }
+  .nutrition-intro-card, .profile-editor-card { padding: 20px; }
+}

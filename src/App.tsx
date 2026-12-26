@@ -117,7 +117,7 @@ type WgerExercise = { name?: string; translations?: { name?: string }[]; images?
 let wgerExercisesRequest: Promise<WgerExercise[]> | null = null
 
 function normalizeExerciseName(value: string) {
-  return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim()
+  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 async function getWgerExercises() {
@@ -838,61 +838,42 @@ function App() {
 
   if (session && profileReady && (role === 'student' || role === 'admin') && onboarding) {
     return (
-      <main className="auth-shell app-shell">
+      <main className="auth-shell app-shell vyora-app">
         <header className="topbar">
           <a className="brand" href="/" aria-label="VYORA início"><img className="brand-mark" src="/vyora-logo-original-traced.svg" alt="" /><span>VYORA</span></a>
           <button className="logout-button" type="button" onClick={handleSignOut} disabled={loading}><LogOut size={15} /> Sair</button>
         </header>
-
-        <section className="dashboard-layout">
-          <div className="dashboard-heading">
-            <div>
-              <span className="form-kicker">{role === 'admin' ? 'PERFIL DE TESTE · ADMINISTRADOR' : 'ÁREA DO ALUNO'}</span>
-              <h1>Olá, <span>bem-vindo.</span></h1>
-              <p>Este é seu espaço na VYORA. Aqui está o resumo do seu perfil inicial.</p>
+        {activeTab === 'workouts' && (
+          <section className="app-section-page app-tab-content">
+            <div className="app-page-heading"><span className="form-kicker">ÁREA DE TREINOS</span><h1>Sua jornada<br /><span>em movimento.</span></h1><p>Este espaço vai reunir seus treinos e orientações de execução.</p></div>
+            <div className="nutrition-intro-card"><div className="nutrition-icon"><Dumbbell size={24} /></div><div><span className="form-kicker">ACOMPANHAMENTO</span><h2>{onboarding.has_personal ? 'Seu personal poderá disponibilizar treinos aqui.' : 'Vamos preparar sua área de treinos.'}</h2><p>{onboarding.has_personal ? 'Quando a conexão com profissionais estiver disponível, os treinos enviados pelo seu personal aparecerão nesta área.' : 'Você ainda não ativou a geração de treinos da VYORA AI. É possível atualizar suas preferências no perfil quando quiser.'}</p></div></div>
+            <button className="edit-profile-button profile-edit-onboarding" type="button" onClick={startEditingOnboarding}><Pencil size={15} /> Atualizar preferências de treino <ChevronRight size={15} /></button>
+          </section>
+        )}
+        {activeTab === 'nutrition' && (
+          <section className="app-section-page app-tab-content">
+            <div className="app-page-heading"><span className="form-kicker">NUTRIÇÃO · EM DESENVOLVIMENTO</span><h1>Alimente sua<br /><span>evolução.</span></h1><p>Um espaço para organizar refeições, hábitos e orientações alimentares de forma prática.</p></div>
+            <div className="nutrition-intro-card"><div className="nutrition-icon"><Apple size={24} /></div><div><span className="form-kicker">PRÓXIMA ETAPA</span><h2>Seu espaço de nutrição está chegando.</h2><p>Vamos estruturar esta área com planejamento de refeições, registro diário e acompanhamento. As recomendações serão educativas e não substituirão a avaliação de um nutricionista.</p></div></div>
+            <div className="nutrition-preview-grid"><article className="detail-card"><div className="detail-icon"><Utensils size={18} /></div><span className="detail-label">REFEIÇÕES</span><strong>Organização do dia a dia</strong></article><article className="detail-card"><div className="detail-icon"><Activity size={18} /></div><span className="detail-label">HÁBITOS</span><strong>Consistência e hidratação</strong></article></div>
+          </section>
+        )}
+        {activeTab === 'profile' && (
+          <section className="app-section-page app-tab-content">
+            <div className="app-page-heading"><span className="form-kicker">SUA CONTA</span><h1>Seu perfil,<br /><span>suas escolhas.</span></h1><p>Atualize suas informações e mantenha sua rotina alinhada aos seus objetivos.</p></div>
+            <div className="profile-editor-card">
+              <div className="profile-card-heading"><div className="dashboard-avatar"><UserRound size={24} /></div><div><strong>{fullName.trim() || 'Seu perfil VYORA'}</strong><span>{session.user.email}</span></div></div>
+              <form onSubmit={handleSaveProfile} className="profile-name-form"><label htmlFor="profile-full-name">Nome completo</label><input id="profile-full-name" value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={120} placeholder="Como podemos chamar você?" /><button className="submit-button" type="submit" disabled={savingProfile}><Save size={16} /> {savingProfile ? 'Salvando...' : 'Salvar nome'}</button>{profileSaveMessage && <p className="profile-save-message" role="status">{profileSaveMessage}</p>}</form>
+              <div className="dashboard-section-title"><Target size={18} /><h2>Perfil de treino</h2></div>
+              <div className="profile-facts"><div><span>OBJETIVO</span><strong>{goalLabels[onboarding.goal]}</strong></div><div><span>FREQUÊNCIA</span><strong>{onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</strong></div><div><span>EXPERIÊNCIA</span><strong>{statusLabels[onboarding.training_status]}</strong></div><div><span>LOCAL</span><strong>{locationLabels[onboarding.training_location]}</strong></div></div>
+              <button className="edit-profile-button profile-edit-onboarding" type="button" onClick={startEditingOnboarding}><Pencil size={15} /> Editar preferências de treino <ChevronRight size={15} /></button>
             </div>
-            <button className="edit-profile-button" type="button" onClick={startEditingOnboarding}><Pencil size={15} /> Editar perfil</button>
-          </div>
-
-          <div className="dashboard-user-card">
-            <div className="dashboard-avatar"><UserRound size={24} /></div>
-            <div className="dashboard-user-info"><strong>{session.user.email}</strong><span>{role === 'admin' ? 'Administrador · Perfil de teste concluído' : 'Aluno VYORA · Perfil inicial concluído'}</span></div>
-            <CheckCircle2 className="dashboard-check" size={21} />
-          </div>
-
-          <div className="dashboard-section-title"><Target size={18} /><h2>Seu perfil de treino</h2></div>
-          <div className="dashboard-grid">
-            <article className="detail-card">
-              <div className="detail-icon"><Dumbbell size={18} /></div>
-              <span className="detail-label">EXPERIÊNCIA</span>
-              <strong>{statusLabels[onboarding.training_status]}</strong>
-            </article>
-            <article className="detail-card">
-              <div className="detail-icon"><Target size={18} /></div>
-              <span className="detail-label">OBJETIVO PRINCIPAL</span>
-              <strong>{goalLabels[onboarding.goal]}</strong>
-            </article>
-            <article className="detail-card">
-              <div className="detail-icon"><CalendarDays size={18} /></div>
-              <span className="detail-label">FREQUÊNCIA</span>
-              <strong>{onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</strong>
-            </article>
-            <article className="detail-card">
-              <div className="detail-icon"><MapPin size={18} /></div>
-              <span className="detail-label">LOCAL DE TREINO</span>
-              <strong>{locationLabels[onboarding.training_location]}</strong>
-            </article>
-          </div>
-
-          <div className="dashboard-next-step">
-            <div className="next-step-icon"><Sparkles size={20} /></div>
-            <div>
-              <span className="detail-label">ACOMPANHAMENTO</span>
-              <strong>{onboarding.has_personal ? 'Você informou que já tem um personal.' : onboarding.wants_ai ? 'Você demonstrou interesse em conhecer a IA da VYORA.' : 'Você prefere decidir sobre acompanhamento depois.'}</strong>
-              <p>{onboarding.has_personal ? 'Em breve, você poderá conectar seu personal à sua conta.' : 'As opções de acompanhamento serão apresentadas em uma próxima etapa.'}</p>
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
+        <nav className="bottom-navigation" aria-label="Navegação principal">
+          <button type="button" className={activeTab === 'workouts' ? 'bottom-nav-item active' : 'bottom-nav-item'} onClick={() => setActiveTab('workouts')}><Dumbbell size={19} /><span>Treinos</span></button>
+          <button type="button" className={activeTab === 'nutrition' ? 'bottom-nav-item active' : 'bottom-nav-item'} onClick={() => setActiveTab('nutrition')}><Apple size={19} /><span>Nutrição</span></button>
+          <button type="button" className={activeTab === 'profile' ? 'bottom-nav-item active' : 'bottom-nav-item'} onClick={() => setActiveTab('profile')}><UserRound size={19} /><span>Perfil</span></button>
+        </nav>
         <footer className="page-footer"><span>© 2026 VYORA. Todos os direitos reservados.</span><span>FEITO PARA EVOLUIR <span className="footer-dot">●</span></span></footer>
       </main>
     )

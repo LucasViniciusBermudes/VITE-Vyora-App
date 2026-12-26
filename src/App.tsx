@@ -117,7 +117,12 @@ function App() {
   const [savingOnboarding, setSavingOnboarding] = useState(false)
   const [onboardingError, setOnboardingError] = useState('')
   const [workout, setWorkout] = useState<GeneratedWorkout | null>(null)
+  const [activeWorkout, setActiveWorkout] = useState<GeneratedWorkout | null>(null)
+  const [workoutId, setWorkoutId] = useState<string | null>(null)
+  const [workoutVersion, setWorkoutVersion] = useState<number | null>(null)
+  const [workoutFeedback, setWorkoutFeedback] = useState('')
   const [generatingWorkout, setGeneratingWorkout] = useState(false)
+  const [activatingWorkout, setActivatingWorkout] = useState(false)
   const [workoutError, setWorkoutError] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -193,6 +198,27 @@ function App() {
           setProfileError('Não foi possível carregar seu perfil de treino. Tente atualizar a página.')
         } else {
           setOnboarding(data as OnboardingRecord | null)
+          if (data?.wants_ai) {
+            const { data: savedPlan, error: savedPlanError } = await supabase
+              .from('workout_plans')
+              .select('id, version, workout_data')
+              .eq('user_id', session.user.id)
+              .eq('status', 'active')
+              .maybeSingle()
+            if (!active) return
+            if (savedPlanError) {
+              setProfileError('Não foi possível carregar seu treino salvo. Atualize a página para tentar novamente.')
+            } else if (savedPlan) {
+              setActiveWorkout(savedPlan.workout_data as GeneratedWorkout)
+              setWorkoutVersion(savedPlan.version as number)
+            } else {
+              setActiveWorkout(null)
+              setWorkoutVersion(null)
+            }
+          } else {
+            setActiveWorkout(null)
+            setWorkoutVersion(null)
+          }
           if (data) {
             setOnboardingForm({
               training_status: data.training_status,
@@ -344,10 +370,12 @@ function App() {
     setGeneratingWorkout(true)
     setWorkoutError('')
     setWorkout(null)
+    setWorkoutId(null)
 
     try {
       const { data, error: functionError } = await supabase.functions.invoke('generate-workout', {
         method: 'POST',
+        body: { feedback: workoutFeedback.trim() },
       })
 
       if (functionError) {
@@ -364,8 +392,10 @@ function App() {
         throw new Error(message)
       }
 
-      if (!data?.workout) throw new Error('A VYORA AI não retornou um treino válido. Tente novamente.')
+      if (!data?.workout || !data?.workoutId || !data?.version) throw new Error('A VYORA AI não retornou um treino válido. Tente novamente.')
       setWorkout(data.workout as GeneratedWorkout)
+      setWorkoutId(data.workoutId as string)
+      setWorkoutVersion(data.version as number)
     } catch (generationError) {
       setWorkoutError(generationError instanceof Error
         ? generationError.message
@@ -375,6 +405,43 @@ function App() {
     }
   }
 
+
+  async function handleActivateWorkout() {
+    if (!supabase || !workoutId || !workout) return
+    setActivatingWorkout(true)
+    setWorkoutError('')
+    const { error: activationError } = await supabase.rpc('activate_workout', { p_workout_id: workoutId })
+    if (activationError) {
+      setWorkoutError('Não foi possível substituir seu treino atual. Tente novamente.')
+      setActivatingWorkout(false)
+      return
+    }
+    setActiveWorkout(workout)
+    setWorkout(null)
+    setWorkoutId(null)
+    setWorkoutFeedback('')
+    setActivatingWorkout(false)
+  }
+
+  async function handleDiscardWorkout() {
+    if (!supabase || !workoutId) {
+      setWorkout(null)
+      setWorkoutId(null)
+      return
+    }
+    const { error: discardError } = await supabase
+      .from('workout_plans')
+      .delete()
+      .eq('id', workoutId)
+      .eq('status', 'draft')
+    if (discardError) {
+      setWorkoutError('Não foi possível descartar a nova versão. Tente novamente.')
+      return
+    }
+    setWorkout(null)
+    setWorkoutId(null)
+    setWorkoutError('')
+  }
 
   function startEditingOnboarding() {
 
@@ -400,6 +467,11 @@ function App() {
     else {
       setRole('student')
       setOnboarding(null)
+      setActiveWorkout(null)
+      setWorkout(null)
+      setWorkoutId(null)
+      setWorkoutVersion(null)
+      setWorkoutFeedback('')
       setEditingOnboarding(false)
       setView('login')
       setPassword('')
@@ -407,6 +479,8 @@ function App() {
     }
     setLoading(false)
   }
+
+  const displayedWorkout = workout ?? activeWorkout
 
   if (!authReady || (session && !profileReady)) {
     return <main className="auth-shell"><div className="loading-screen">Preparando sua experiência VYORA...</div></main>
@@ -574,14 +648,17 @@ function App() {
             <div className="welcome-icon"><Sparkles size={24} /></div>
             <span className="form-kicker">VYORA INTELLIGENCE · EXPERIÊNCIA EXPERIMENTAL</span>
             <h1>Seu próximo passo<br /><span>começa aqui.</span></h1>
-            <p>A VYORA AI vai organizar uma sugestão semanal com base nas respostas do seu perfil. Você pode gerar uma nova versão quando quiser.</p>
+            <p>A VYORA AI organiza seu treino com base no perfil. Você pode pedir ajustes, avaliar uma nova versão e só substituir a atual quando aprovar.</p>
             <div className="trial-profile-chips">
               <span><Target size={14} /> {goalLabels[onboarding.goal]}</span>
               <span><CalendarDays size={14} /> {onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</span>
               <span><MapPin size={14} /> {locationLabels[onboarding.training_location]}</span>
             </div>
-            <button className="submit-button trial-generate-button" type="button" onClick={handleGenerateWorkout} disabled={generatingWorkout}>
-              {generatingWorkout ? 'Preparando seu treino...' : workout ? 'Gerar outra versão' : 'Gerar meu treino'}
+            <label className="workout-feedback-label" htmlFor="workout-feedback">O que você gostaria de ajustar? <span>OPCIONAL</span></label>
+            <textarea id="workout-feedback" className="workout-feedback-input" value={workoutFeedback} onChange={(event) => setWorkoutFeedback(event.target.value.slice(0, 600))} maxLength={600} placeholder="Ex.: quero dar mais atenção aos braços ou trocar exercícios que exigem equipamentos que não tenho." />
+            <small className="workout-feedback-count">{workoutFeedback.length}/600 caracteres</small>
+            <button className="submit-button trial-generate-button" type="button" onClick={handleGenerateWorkout} disabled={generatingWorkout || activatingWorkout}>
+              {generatingWorkout ? 'Preparando nova versão...' : workout ? 'Gerar outra versão' : activeWorkout ? 'Ajustar meu treino' : 'Gerar meu treino'}
               {!generatingWorkout && <Sparkles size={17} />}
             </button>
             {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
@@ -596,7 +673,7 @@ function App() {
                 <p>Estamos organizando as sessões de acordo com seu perfil. Isso pode levar alguns instantes.</p>
               </div>
             )}
-            {!generatingWorkout && !workout && (
+            {!generatingWorkout && !displayedWorkout && (
               <div className="trial-empty-state">
                 <div className="trial-empty-icon"><Dumbbell size={25} /></div>
                 <span className="form-kicker">SUA PROGRAMAÇÃO</span>
@@ -604,15 +681,16 @@ function App() {
                 <p>Quando estiver pronto, você poderá consultar cada sessão, exercícios, séries, repetições e orientações.</p>
               </div>
             )}
-            {!generatingWorkout && workout && (
+            {!generatingWorkout && displayedWorkout && (
               <div className="workout-result">
                 <div className="workout-result-heading">
-                  <span className="form-kicker">PROGRAMAÇÃO GERADA</span>
-                  <h2>{workout.title}</h2>
-                  <p>{workout.objective}</p>
+                  <span className="form-kicker">{workout ? 'NOVA VERSÃO · AGUARDANDO SUA APROVAÇÃO' : `TREINO ATIVO${workoutVersion ? ` · VERSÃO ${workoutVersion}` : ''}`}</span>
+                  <h2>{displayedWorkout.title}</h2>
+                  <p>{displayedWorkout.objective}</p>
+                  {workout && <div className="workout-draft-actions"><button type="button" className="workout-accept-button" onClick={handleActivateWorkout} disabled={activatingWorkout}>{activatingWorkout ? 'Salvando...' : 'Usar este treino'}</button><button type="button" className="workout-discard-button" onClick={handleDiscardWorkout} disabled={activatingWorkout}>Manter o atual</button></div>}
                 </div>
                 <div className="workout-sessions">
-                  {workout.sessions.map((trainingSession, index) => (
+                  {displayedWorkout.sessions.map((trainingSession, index) => (
                     <article className="workout-session-card" key={`${trainingSession.day}-${index}`}>
                       <div className="workout-session-heading">
                         <span className="workout-session-number">0{index + 1}</span>
@@ -631,10 +709,10 @@ function App() {
                     </article>
                   ))}
                 </div>
-                {workout.safetyNotes.length > 0 && (
+                {displayedWorkout.safetyNotes.length > 0 && (
                   <aside className="workout-safety">
                     <ShieldCheck size={18} />
-                    <div><strong>Orientações importantes</strong>{workout.safetyNotes.map((note, index) => <p key={index}>{note}</p>)}</div>
+                    <div><strong>Orientações importantes</strong>{displayedWorkout.safetyNotes.map((note, index) => <p key={index}>{note}</p>)}</div>
                   </aside>
                 )}
                 <p className="workout-disclaimer">Conteúdo educativo e experimental. Esta sugestão não substitui avaliação individual nem acompanhamento de um profissional de educação física. Interrompa a atividade se sentir dor ou mal-estar.</p>

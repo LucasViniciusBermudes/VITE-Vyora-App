@@ -113,27 +113,63 @@ const emptyForm: OnboardingForm = {
 }
 
 type WgerImage = { image: string; license_title?: string; license_author?: string; license_author_url?: string; license_object_url?: string; is_main?: boolean }
-type WgerExercise = { name?: string; translations?: { name?: string }[]; images?: WgerImage[] }
-let wgerExercisesRequest: Promise<WgerExercise[]> | null = null
+type WgerSearchResult = { suggestions?: { data?: { id?: number; name?: string } }[] }
+type WgerExerciseInfo = { images?: WgerImage[] }
+const wgerImageCache = new Map<string, Promise<WgerImage | null>>()
 
 function normalizeExerciseName(value: string) {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
-async function getWgerExercises() {
-  if (!wgerExercisesRequest) {
-    wgerExercisesRequest = fetch('https://wger.de/api/v2/exerciseinfo/?language=2&limit=200')
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Exercise catalog unavailable')
-        const payload = await response.json() as { results?: WgerExercise[] }
-        return payload.results ?? []
-      })
-      .catch(() => {
-        wgerExercisesRequest = null
-        return []
-      })
-  }
-  return wgerExercisesRequest
+const exerciseAliases: Record<string, string> = {
+  'supino reto com barra': 'bench press',
+  'supino reto': 'bench press',
+  'supino inclinado com halteres': 'incline dumbbell bench press',
+  'supino inclinado': 'incline bench press',
+  'agachamento livre': 'barbell squat',
+  'agachamento': 'squat',
+  'levantamento terra': 'deadlift',
+  'remada curvada': 'bent over row',
+  'puxada alta': 'lat pulldown',
+  'desenvolvimento com halteres': 'dumbbell shoulder press',
+  'rosca direta': 'barbell curl',
+  'rosca alternada': 'alternate dumbbell curl',
+  'triceps pulley': 'triceps pushdown',
+  'triceps testa': 'lying triceps extension',
+  'cadeira extensora': 'leg extension',
+  'mesa flexora': 'lying leg curl',
+  'panturrilha em pe': 'standing calf raise',
+  'elevacao lateral': 'lateral raise',
+  'prancha': 'plank',
+  'flexao de braco': 'push up',
+}
+
+async function findWgerImage(exerciseName: string): Promise<WgerImage | null> {
+  const normalized = normalizeExerciseName(exerciseName)
+  const searchTerm = exerciseAliases[normalized] ?? exerciseName
+  const cacheKey = normalizeExerciseName(searchTerm)
+  const cached = wgerImageCache.get(cacheKey)
+  if (cached) return cached
+
+  const request = (async () => {
+    try {
+      const searchUrl = `https://wger.de/api/v2/exercise/search/?term=${encodeURIComponent(searchTerm)}&language=english&format=json`
+      const searchResponse = await fetch(searchUrl)
+      if (!searchResponse.ok) return null
+      const searchData = await searchResponse.json() as WgerSearchResult
+      const exerciseId = searchData.suggestions?.[0]?.data?.id
+      if (!exerciseId) return null
+
+      const detailResponse = await fetch(`https://wger.de/api/v2/exerciseinfo/${exerciseId}/?format=json`)
+      if (!detailResponse.ok) return null
+      const details = await detailResponse.json() as WgerExerciseInfo
+      return details.images?.find((image) => image.is_main) ?? details.images?.[0] ?? null
+    } catch {
+      return null
+    }
+  })()
+  wgerImageCache.set(cacheKey, request)
+  return request
 }
 
 function ExerciseImage({ name }: { name: string }) {
@@ -142,17 +178,8 @@ function ExerciseImage({ name }: { name: string }) {
 
   useEffect(() => {
     let active = true
-    const requested = normalizeExerciseName(name)
-    getWgerExercises().then((items) => {
+    findWgerImage(name).then((image) => {
       if (!active) return
-      const found = items.find((item) => {
-        const candidates = [item.name, ...(item.translations ?? []).map((translation) => translation.name)].filter(Boolean) as string[]
-        return candidates.some((candidate) => {
-          const normalized = normalizeExerciseName(candidate)
-          return normalized === requested || normalized.includes(requested) || requested.includes(normalized)
-        })
-      })
-      const image = found?.images?.find((item) => item.is_main) ?? found?.images?.[0]
       if (image?.image) setMatch(image)
       else setFailed(true)
     })
@@ -162,7 +189,10 @@ function ExerciseImage({ name }: { name: string }) {
   return (
     <div className="exercise-visual">
       {match ? <img src={match.image} alt={name} loading="lazy" onError={() => setFailed(true)} /> : <div className="exercise-visual-fallback"><ImageOff size={21} /><span>{failed ? 'Imagem indisponível' : 'Buscando demonstração'}</span></div>}
-      {match?.license_title && <small title={match.license_author ? `Imagem: ${match.license_author}` : 'Imagem do catálogo wger'}>Imagem: {match.license_title}{match.license_author ? ` · ${match.license_author}` : ''}</small>}
+      {match?.license_title && <small title={match.license_author ? `Imagem: ${match.license_author}` : 'Imagem do catálogo wger'}>
+        {match.license_object_url ? <a href={match.license_object_url} target="_blank" rel="noreferrer">{match.license_title}</a> : match.license_title}
+        {match.license_author && (match.license_author_url ? <> · <a href={match.license_author_url} target="_blank" rel="noreferrer">{match.license_author}</a></> : ` · ${match.license_author}`)}
+      </small>}
     </div>
   )
 }

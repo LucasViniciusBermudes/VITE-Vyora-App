@@ -558,3 +558,12 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
 .editor-exercise-fields label { display:grid; gap:4px; color:#7e8b83; font-size:8px; }
 .editor-exercise-fields input { height:34px; padding:0 8px; font-size:9px; }
 @media (max-width:520px) { .editor-exercise-fields { grid-template-columns:1fr 1fr 1fr; } }
+
+.nutrition-professional-form { display:grid; gap:14px; margin-top:15px; padding:22px; border:1px solid var(--line); border-radius:12px; background:#1d2223; }
+.nutrition-professional-form label { display:grid; gap:8px; color:#cbd8d0; font-size:10px; font-weight:600; }
+.nutrition-professional-form input,.nutrition-professional-form textarea { width:100%; min-width:0; padding:0 12px; border:1px solid var(--line); border-radius:7px; outline:none; color:#e2ece6; background:#171c1d; font:11px 'Manrope',sans-serif; }
+.nutrition-professional-form input { height:42px; }
+.nutrition-professional-form textarea { min-height:90px; padding:12px; resize:vertical; }
+.nutrition-professional-form input:focus,.nutrition-professional-form textarea:focus { border-color:rgba(65,239,203,.55); }
+.nutrition-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+@media(max-width:520px){.nutrition-form-grid{grid-template-columns:1fr;}.nutrition-professional-form{padding:17px;}}

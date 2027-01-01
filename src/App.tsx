@@ -250,6 +250,12 @@ function App() {
   const [restRemaining, setRestRemaining] = useState(0)
   const [restRunning, setRestRunning] = useState(false)
   const [executionError, setExecutionError] = useState('')
+  const [nutritionName, setNutritionName] = useState('')
+  const [nutritionCrn, setNutritionCrn] = useState('')
+  const [nutritionPhone, setNutritionPhone] = useState('')
+  const [nutritionNotes, setNutritionNotes] = useState('')
+  const [nutritionSaving, setNutritionSaving] = useState(false)
+  const [nutritionMessage, setNutritionMessage] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -642,6 +648,37 @@ function App() {
   }, [session?.user.id])
 
   useEffect(() => {
+    if (!supabase || !session?.user) return
+    let active = true
+    supabase.from('nutrition_professionals').select('professional_name, crn, phone, notes').eq('user_id', session.user.id).maybeSingle()
+      .then(({ data }) => {
+        if (!active || !data) return
+        setNutritionName(data.professional_name ?? '')
+        setNutritionCrn(data.crn ?? '')
+        setNutritionPhone(data.phone ?? '')
+        setNutritionNotes(data.notes ?? '')
+      })
+    return () => { active = false }
+  }, [session?.user.id])
+
+  async function saveNutritionProfessional(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !session?.user || !nutritionName.trim()) return
+    setNutritionSaving(true)
+    setNutritionMessage('')
+    const { error: issue } = await supabase.from('nutrition_professionals').upsert({
+      user_id: session.user.id,
+      professional_name: nutritionName.trim(),
+      crn: nutritionCrn.trim() || null,
+      phone: nutritionPhone.trim() || null,
+      notes: nutritionNotes.trim() || null,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' })
+    setNutritionSaving(false)
+    setNutritionMessage(issue ? 'Não foi possível salvar. Confira os dados e tente novamente.' : 'Profissional salvo com sucesso.')
+  }
+
+  useEffect(() => {
     if (!restRunning || restRemaining <= 0) { if (restRemaining <= 0) setRestRunning(false); return }
     const timer = window.setInterval(() => setRestRemaining((value) => Math.max(0, value - 1)), 1000)
     return () => window.clearInterval(timer)
@@ -990,12 +1027,16 @@ function App() {
         )}
         {activeTab === 'nutrition' && (
           <section className="app-section-page app-tab-content">
-            <div className="app-page-heading"><span className="form-kicker">NUTRIÇÃO · EM DESENVOLVIMENTO</span><h1>Alimente sua<br /><span>evolução.</span></h1><p>Um espaço para organizar refeições, hábitos e orientações alimentares de forma prática.</p></div>
-            <div className="nutrition-intro-card"><div className="nutrition-icon"><Apple size={24} /></div><div><span className="form-kicker">PRÓXIMA ETAPA</span><h2>Seu espaço de nutrição está chegando.</h2><p>Vamos estruturar esta área com planejamento de refeições, registro diário e acompanhamento. As recomendações serão educativas e não substituirão a avaliação de um nutricionista.</p></div></div>
-            <div className="nutrition-preview-grid">
-              <article className="detail-card"><div className="detail-icon"><Utensils size={18} /></div><span className="detail-label">REFEIÇÕES</span><strong>Organização do dia a dia</strong></article>
-              <article className="detail-card"><div className="detail-icon"><Activity size={18} /></div><span className="detail-label">HÁBITOS</span><strong>Consistência e hidratação</strong></article>
-            </div>
+            <div className="app-page-heading"><span className="form-kicker">NUTRIÇÃO · SEU ACOMPANHAMENTO</span><h1>Alimente sua<br /><span>evolução.</span></h1><p>Registre o profissional que acompanha sua alimentação. Esse cadastro é opcional e pode ser atualizado quando quiser.</p></div>
+            <div className="nutrition-intro-card"><div className="nutrition-icon"><Apple size={24} /></div><div><span className="form-kicker">SEU PROFISSIONAL</span><h2>Nutricionista responsável</h2><p>Guarde as informações de contato do profissional que acompanha você. A VYORA não substitui uma consulta ou prescrição nutricional.</p></div></div>
+            <form className="nutrition-professional-form" onSubmit={saveNutritionProfessional}>
+              <label>Nome do nutricionista<input value={nutritionName} onChange={(event) => setNutritionName(event.target.value)} maxLength={120} placeholder="Nome completo" required /></label>
+              <div className="nutrition-form-grid"><label>CRN (opcional)<input value={nutritionCrn} onChange={(event) => setNutritionCrn(event.target.value)} placeholder="Ex.: CRN-3 00000" maxLength={40} /></label><label>Telefone / contato (opcional)<input value={nutritionPhone} onChange={(event) => setNutritionPhone(event.target.value)} placeholder="(00) 00000-0000" maxLength={40} /></label></div>
+              <label>Observações (opcional)<textarea value={nutritionNotes} onChange={(event) => setNutritionNotes(event.target.value)} maxLength={500} placeholder="Informações úteis para seu acompanhamento..." /></label>
+              <button className="submit-button" type="submit" disabled={nutritionSaving}>{nutritionSaving ? 'Salvando...' : 'Salvar profissional'} <Save size={16} /></button>
+              {nutritionMessage && <p className="profile-save-message" role="status">{nutritionMessage}</p>}
+            </form>
+            <div className="nutrition-preview-grid"><article className="detail-card"><div className="detail-icon"><Utensils size={18} /></div><span className="detail-label">PRÓXIMA ETAPA</span><strong>Planejamento alimentar</strong></article><article className="detail-card"><div className="detail-icon"><Activity size={18} /></div><span className="detail-label">HÁBITOS</span><strong>Consistência e hidratação</strong></article></div>
           </section>
         )}
 

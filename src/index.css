@@ -552,3 +552,9 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
  .execution-media .exercise-visual img,.execution-media .exercise-visual-fallback { height:190px; }
  .execution-rest { align-items:flex-start; }
 }
+
+.editor-exercise-main { min-width:0; flex:1; }
+.editor-exercise-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-top:10px; }
+.editor-exercise-fields label { display:grid; gap:4px; color:#7e8b83; font-size:8px; }
+.editor-exercise-fields input { height:34px; padding:0 8px; font-size:9px; }
+@media (max-width:520px) { .editor-exercise-fields { grid-template-columns:1fr 1fr 1fr; } }

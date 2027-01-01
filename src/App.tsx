@@ -187,6 +187,7 @@ function ExerciseImage({ name }: { name: string }) {
 
   useEffect(() => {
     let active = true
+    setCatalogMedia(null)
     if (supabase) {
       supabase.from('exercise_catalog').select('image_url, video_url').eq('normalized_name', normalizeExerciseName(name)).maybeSingle()
         .then(({ data }) => { if (active && data) setCatalogMedia(data) })

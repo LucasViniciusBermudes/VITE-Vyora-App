@@ -325,7 +325,7 @@ function App() {
           setProfileError('Não foi possível carregar seu perfil de treino. Tente atualizar a página.')
         } else {
           setOnboarding(data as OnboardingRecord | null)
-          if (data?.wants_ai) {
+          if (data) {
             const { data: savedPlan, error: savedPlanError } = await supabase
               .from('workout_plans')
               .select('id, version, workout_data')
@@ -896,9 +896,9 @@ function App() {
           <section className="trial-layout app-tab-content">
             <div className="trial-heading">
               <div className="welcome-icon"><Dumbbell size={24} /></div>
-              <span className="form-kicker">SUA ROTINA · VYORA INTELLIGENCE</span>
+              <span className="form-kicker">{onboarding.wants_ai ? 'SUA ROTINA · VYORA INTELLIGENCE' : 'SUA ROTINA · MINHA PROGRAMAÇÃO'}</span>
               <h1>Seu próximo passo<br /><span>começa aqui.</span></h1>
-              <p>Acompanhe seu treino ativo, consulte os exercícios e solicite uma nova versão quando quiser ajustar sua programação.</p>
+              <p>Monte sua programação manualmente, personalize uma base ou receba uma sugestão da VYORA AI.</p><div className="manual-workout-actions"><button type="button" className="workout-accept-button" onClick={() => openWorkoutEditor()}><Plus size={15} /> Criar treino manual</button>{activeWorkout && <button type="button" className="workout-discard-button" onClick={() => openWorkoutEditor(activeWorkout)}><Pencil size={14} /> Editar minha base</button>}</div>{onboarding.wants_ai && <>
               <div className="trial-profile-chips">
                 <span><Target size={14} /> {goalLabels[onboarding.goal]}</span>
                 <span><CalendarDays size={14} /> {onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</span>
@@ -947,13 +947,13 @@ function App() {
                             </div>
                           ))}
                         </div>
-                        {trainingSession.notes && <p className="workout-session-note">{trainingSession.notes}</p>}
+                        <button type="button" className="start-session-button" onClick={() => startWorkoutSession(trainingSession)}><Play size={16} fill="currentColor" /> Iniciar {trainingSession.day}</button>{trainingSession.notes && <p className="workout-session-note">{trainingSession.notes}</p>}
                       </article>
                     ))}
                   </div>
                   {displayedWorkout.safetyNotes.length > 0 && <aside className="workout-safety"><ShieldCheck size={18} /><div><strong>Orientações importantes</strong>{displayedWorkout.safetyNotes.map((note, index) => <p key={index}>{note}</p>)}</div></aside>}
                   <p className="workout-disclaimer">Conteúdo educativo e experimental. Esta sugestão não substitui avaliação individual nem acompanhamento de um profissional de educação física. Interrompa a atividade se sentir dor ou mal-estar.</p>
-                  <p className="exercise-image-credit">As imagens são consultadas no catálogo público wger. Cada imagem mantém sua informação de licença e autoria quando fornecida pela fonte.</p>
+                  <p className="exercise-image-credit">As imagens e demonstrações serão priorizadas pelo catálogo VYORA.</p>
                 </div>
               )}
             </div>

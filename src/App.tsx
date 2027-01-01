@@ -642,8 +642,7 @@ function App() {
     let active = true
     setCatalogLoading(true)
     supabase.from('exercise_catalog').select('id, name, muscle_group, equipment, instructions, image_url, video_url').eq('is_active', true).order('name').limit(300)
-      .then(({ data }) => { if (active) setExerciseCatalog((data ?? []) as CatalogExercise[]) })
-      .finally(() => { if (active) setCatalogLoading(false) })
+      .then(({ data }) => { if (active) setExerciseCatalog((data ?? []) as CatalogExercise[]); if (active) setCatalogLoading(false) }, () => { if (active) setCatalogLoading(false) })
     return () => { active = false }
   }, [session?.user.id])
 

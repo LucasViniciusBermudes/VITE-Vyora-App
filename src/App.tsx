@@ -121,8 +121,7 @@ const emptyForm: OnboardingForm = {
 }
 
 type WgerImage = { image: string; license_title?: string; license_author?: string; license_author_url?: string; license_object_url?: string; is_main?: boolean }
-type WgerSearchResult = { suggestions?: { data?: { id?: number; name?: string } }[] }
-type WgerExerciseInfo = { images?: WgerImage[] }
+type WgerExerciseInfo = { images?: WgerImage[]; results?: { images?: WgerImage[] }[] }
 const wgerImageCache = new Map<string, Promise<WgerImage | null>>()
 
 function normalizeExerciseName(value: string) {
@@ -161,17 +160,18 @@ async function findWgerImage(exerciseName: string): Promise<WgerImage | null> {
 
   const request = (async () => {
     try {
-      const searchUrl = `https://wger.de/api/v2/exercise/search/?term=${encodeURIComponent(searchTerm)}&language=english&format=json`
-      const searchResponse = await fetch(searchUrl)
-      if (!searchResponse.ok) return null
-      const searchData = await searchResponse.json() as WgerSearchResult
-      const exerciseId = searchData.suggestions?.[0]?.data?.id
-      if (!exerciseId) return null
-
-      const detailResponse = await fetch(`https://wger.de/api/v2/exerciseinfo/${exerciseId}/?format=json`)
-      if (!detailResponse.ok) return null
-      const details = await detailResponse.json() as WgerExerciseInfo
-      return details.images?.find((image) => image.is_main) ?? details.images?.[0] ?? null
+      // The legacy /exercise/search endpoint no longer provides reliable results.
+      // exerciseinfo supports fuzzy name search and returns images in the same response.
+      const url = new URL('https://wger.de/api/v2/exerciseinfo/')
+      url.searchParams.set('name__search', searchTerm)
+      url.searchParams.set('language__code', 'en')
+      url.searchParams.set('limit', '5')
+      const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } })
+      if (!response.ok) return null
+      const payload = await response.json() as WgerExerciseInfo
+      const exercises = payload.results ?? []
+      const images = exercises.flatMap((exercise) => exercise.images ?? [])
+      return images.find((image) => image.is_main && image.image) ?? images.find((image) => image.image) ?? null
     } catch {
       return null
     }
@@ -188,20 +188,29 @@ function ExerciseImage({ name }: { name: string }) {
   useEffect(() => {
     let active = true
     setCatalogMedia(null)
-    if (supabase) {
-      supabase.from('exercise_catalog').select('image_url, video_url').eq('normalized_name', normalizeExerciseName(name)).maybeSingle()
-        .then(({ data }) => { if (active && data) setCatalogMedia(data) })
-    }
-    return () => { active = false }
-  }, [name])
+    setMatch(null)
+    setFailed(false)
 
-  useEffect(() => {
-    let active = true
-    findWgerImage(name).then((image) => {
+    async function loadMedia() {
+      if (supabase) {
+        const { data } = await supabase.from('exercise_catalog')
+          .select('image_url, video_url')
+          .eq('normalized_name', normalizeExerciseName(name))
+          .maybeSingle()
+        if (!active) return
+        if (data?.video_url || data?.image_url) {
+          setCatalogMedia(data)
+          return
+        }
+      }
+
+      const image = await findWgerImage(name)
       if (!active) return
       if (image?.image) setMatch(image)
       else setFailed(true)
-    })
+    }
+
+    void loadMedia()
     return () => { active = false }
   }, [name])
 

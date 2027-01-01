@@ -337,6 +337,7 @@ function App() {
               setProfileError('Não foi possível carregar seu treino salvo. Atualize a página para tentar novamente.')
             } else if (savedPlan) {
               setActiveWorkout(savedPlan.workout_data as GeneratedWorkout)
+              setWorkoutId(savedPlan.id as string)
               setWorkoutVersion(savedPlan.version as number)
             } else {
               setActiveWorkout(null)

@@ -181,8 +181,18 @@ async function findWgerImage(exerciseName: string): Promise<WgerImage | null> {
 }
 
 function ExerciseImage({ name }: { name: string }) {
+  const [catalogMedia, setCatalogMedia] = useState<{ image_url: string | null; video_url: string | null } | null>(null)
   const [match, setMatch] = useState<WgerImage | null>(null)
   const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    if (supabase) {
+      supabase.from('exercise_catalog').select('image_url, video_url').eq('normalized_name', normalizeExerciseName(name)).maybeSingle()
+        .then(({ data }) => { if (active && data) setCatalogMedia(data) })
+    }
+    return () => { active = false }
+  }, [name])
 
   useEffect(() => {
     let active = true
@@ -196,7 +206,7 @@ function ExerciseImage({ name }: { name: string }) {
 
   return (
     <div className="exercise-visual">
-      {match ? <img src={match.image} alt={name} loading="lazy" onError={() => setFailed(true)} /> : <div className="exercise-visual-fallback"><ImageOff size={21} /><span>{failed ? 'Imagem indisponível' : 'Buscando demonstração'}</span></div>}
+      {catalogMedia?.video_url ? <video controls playsInline preload="metadata" poster={catalogMedia.image_url ?? undefined}><source src={catalogMedia.video_url} /></video> : catalogMedia?.image_url ? <img src={catalogMedia.image_url} alt={name} loading="lazy" onError={() => setFailed(true)} /> : match ? <img src={match.image} alt={name} loading="lazy" onError={() => setFailed(true)} /> : <div className="exercise-visual-fallback"><ImageOff size={21} /><span>{failed ? 'Imagem indisponível' : 'Buscando demonstração'}</span></div>}
       {match?.license_title && <small title={match.license_author ? `Imagem: ${match.license_author}` : 'Imagem do catálogo wger'}>
         {match.license_object_url ? <a href={match.license_object_url} target="_blank" rel="noreferrer">{match.license_title}</a> : match.license_title}
         {match.license_author && (match.license_author_url ? <> · <a href={match.license_author_url} target="_blank" rel="noreferrer">{match.license_author}</a></> : ` · ${match.license_author}`)}

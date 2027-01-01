@@ -892,8 +892,8 @@ function App() {
           <button className="logout-button" type="button" onClick={handleSignOut} disabled={loading}><LogOut size={15} /> Sair</button>
         </header>
 
-        {activeTab === 'workouts' && (
-          <section className="trial-layout app-tab-content">
+        {activeTab === 'workouts' && !executionSessionId && !showWorkoutEditor && (
+          <section className={onboarding.wants_ai ? 'trial-layout app-tab-content' : 'app-section-page app-tab-content'}>
             <div className="trial-heading">
               <div className="welcome-icon"><Dumbbell size={24} /></div>
               <span className="form-kicker">{onboarding.wants_ai ? 'SUA ROTINA · VYORA INTELLIGENCE' : 'SUA ROTINA · MINHA PROGRAMAÇÃO'}</span>
@@ -912,7 +912,7 @@ function App() {
                 {!generatingWorkout && <Sparkles size={17} />}
               </button>
               {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
-              <p className="onboarding-privacy"><LockKeyhole size={12} /> O modelo recebe seu perfil de treino e o ajuste solicitado; evite incluir dados pessoais.</p>
+              <p className="onboarding-privacy"><LockKeyhole size={12} /> O modelo recebe seu perfil de treino e o ajuste solicitado; evite incluir dados pessoais.</p></>}
             </div>
 
             <div className="trial-content">

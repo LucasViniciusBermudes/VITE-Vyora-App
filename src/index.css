@@ -567,3 +567,7 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
 .nutrition-professional-form input:focus,.nutrition-professional-form textarea:focus { border-color:rgba(65,239,203,.55); }
 .nutrition-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 @media(max-width:520px){.nutrition-form-grid{grid-template-columns:1fr;}.nutrition-professional-form{padding:17px;}}
+
+.exercise-visual video { width:112px; height:88px; object-fit:contain; border:1px solid rgba(255,255,255,.07); border-radius:8px; background:#171c1d; }
+.execution-media .exercise-visual video { width:min(100%,360px); height:230px; }
+@media(max-width:520px){.exercise-visual video{width:84px;height:78px}.execution-media .exercise-visual video{height:190px}}

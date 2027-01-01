@@ -660,6 +660,10 @@ function App() {
   useEffect(() => {
     if (!supabase || !session?.user) return
     let active = true
+    setNutritionName('')
+    setNutritionCrn('')
+    setNutritionPhone('')
+    setNutritionNotes('')
     supabase.from('nutrition_professionals').select('professional_name, crn, phone, notes').eq('user_id', session.user.id).maybeSingle()
       .then(({ data }) => {
         if (!active || !data) return

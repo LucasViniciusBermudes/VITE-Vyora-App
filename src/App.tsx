@@ -26,6 +26,13 @@ import {
   Sparkles,
   Target,
   UserRound,
+  Play,
+  Pause,
+  Plus,
+  Search,
+  X,
+  TimerReset,
+  SkipForward,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
@@ -49,6 +56,7 @@ type WorkoutSession = {
   exercises: WorkoutExercise[]
   notes: string
 }
+type CatalogExercise = { id: string; name: string; muscle_group: string; equipment: string[]; instructions: string | null; image_url: string | null; video_url: string | null }
 type GeneratedWorkout = {
   title: string
   objective: string
@@ -754,7 +762,7 @@ function App() {
     )
   }
 
-  if (session && profileReady && (role === 'student' || role === 'admin') && onboarding?.wants_ai && !editingOnboarding) {
+  if (session && profileReady && (role === 'student' || role === 'admin') && onboarding && !editingOnboarding) {
     return (
       <main className="auth-shell app-shell vyora-app">
         <header className="topbar">

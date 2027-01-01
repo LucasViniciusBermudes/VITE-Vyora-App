@@ -630,6 +630,109 @@ function App() {
   }
 
   const displayedWorkout = workout ?? activeWorkout
+  useEffect(() => {
+    if (!supabase || !session?.user) return
+    let active = true
+    setCatalogLoading(true)
+    supabase.from('exercise_catalog').select('id, name, muscle_group, equipment, instructions, image_url, video_url').eq('is_active', true).order('name').limit(300)
+      .then(({ data }) => { if (active) setExerciseCatalog((data ?? []) as CatalogExercise[]) })
+      .finally(() => { if (active) setCatalogLoading(false) })
+    return () => { active = false }
+  }, [session?.user.id])
+
+  useEffect(() => {
+    if (!restRunning || restRemaining <= 0) { if (restRemaining <= 0) setRestRunning(false); return }
+    const timer = window.setInterval(() => setRestRemaining((value) => Math.max(0, value - 1)), 1000)
+    return () => window.clearInterval(timer)
+  }, [restRunning, restRemaining])
+
+  const openWorkoutEditor = (source?: GeneratedWorkout) => {
+    const draft = source ? structuredClone(source) : { title: 'Minha programação', objective: 'Treino personalizado', sessions: [{ day: 'Dia 1', focus: 'Treino completo', exercises: [], notes: '' }], safetyNotes: [] }
+    setEditingWorkoutDraft(draft)
+    setManualWorkoutTitle(draft.title)
+    setManualSessionDay(draft.sessions[0]?.day ?? 'Dia 1')
+    setManualSessionFocus(draft.sessions[0]?.focus ?? 'Treino completo')
+    setEditingSessionIndex(0)
+    setExerciseSearch('')
+    setShowWorkoutEditor(true)
+  }
+
+  const updateEditingSession = (changes: Partial<WorkoutSession>) => {
+    setEditingWorkoutDraft((current) => {
+      if (!current) return current
+      const sessions = [...current.sessions]
+      sessions[editingSessionIndex] = { ...sessions[editingSessionIndex], ...changes }
+      return { ...current, title: manualWorkoutTitle, sessions }
+    })
+  }
+
+  const addCatalogExercise = (item: CatalogExercise) => {
+    const current = editingWorkoutDraft?.sessions[editingSessionIndex]
+    if (!current) return
+    updateEditingSession({ exercises: [...current.exercises, { name: item.name, sets: 3, reps: '10-12', restSeconds: 60, instructions: item.instructions ?? 'Execute com controle e mantenha a postura adequada.' }] })
+  }
+
+  const addCustomExercise = () => {
+    const name = suggestionName.trim()
+    const current = editingWorkoutDraft?.sessions[editingSessionIndex]
+    if (!name || !current) return
+    updateEditingSession({ exercises: [...current.exercises, { name, sets: 3, reps: '10-12', restSeconds: 60, instructions: 'Ajuste a execução conforme orientação profissional.' }] })
+    setSuggestionName('')
+  }
+
+  async function submitExerciseSuggestion() {
+    if (!supabase || !session?.user || suggestionName.trim().length < 2) return
+    const { error: issue } = await supabase.from('exercise_suggestions').insert({ user_id: session.user.id, exercise_name: suggestionName.trim() })
+    setSuggestionMessage(issue ? 'Não foi possível enviar a sugestão agora.' : 'Sugestão enviada para avaliação!')
+    if (!issue) setSuggestionName('')
+  }
+
+  async function saveManualWorkout() {
+    if (!supabase || !session?.user || !editingWorkoutDraft) return
+    const nextWorkout = { ...editingWorkoutDraft, title: manualWorkoutTitle.trim() || 'Minha programação' }
+    if (!nextWorkout.sessions.some((item) => item.exercises.length)) { setWorkoutError('Adicione pelo menos um exercício antes de salvar.'); return }
+    setSavingManualWorkout(true)
+    setWorkoutError('')
+    const { data: latest } = await supabase.from('workout_plans').select('version').eq('user_id', session.user.id).order('version', { ascending: false }).limit(1).maybeSingle()
+    const nextVersion = Number(latest?.version ?? 0) + 1
+    const { data, error: issue } = await supabase.from('workout_plans').insert({ user_id: session.user.id, version: nextVersion, status: 'draft', workout_data: nextWorkout }).select('id').single()
+    setSavingManualWorkout(false)
+    if (issue || !data) { setWorkoutError('Não foi possível salvar sua programação. Tente novamente.'); return }
+    setWorkout(nextWorkout)
+    setWorkoutId(data.id)
+    setPendingWorkoutVersion(nextVersion)
+    setShowWorkoutEditor(false)
+    setActiveTab('workouts')
+  }
+
+  async function startWorkoutSession(trainingSession: WorkoutSession) {
+    if (!supabase || !session?.user || !displayedWorkout) return
+    setExecutionError('')
+    const { data, error: issue } = await supabase.from('workout_sessions').insert({ user_id: session.user.id, workout_plan_id: workoutId ?? null, workout_title: displayedWorkout.title, session_day: trainingSession.day, workout_snapshot: { ...displayedWorkout, sessions: [trainingSession] } }).select('id').single()
+    if (issue || !data) { setExecutionError('Não foi possível iniciar e salvar esta sessão. Tente novamente.'); return }
+    setExecutionWorkout({ ...displayedWorkout, sessions: [trainingSession] })
+    setExecutionExerciseIndex(0)
+    setCompletedSets([])
+    setExecutionSessionId(data.id)
+  }
+
+  async function toggleExecutionSet(setIndex: number) {
+    if (!supabase || !executionSessionId) return
+    const key = executionExerciseIndex + '-' + setIndex
+    const next = completedSets.includes(key) ? completedSets.filter((item) => item !== key) : [...completedSets, key]
+    setCompletedSets(next)
+    await supabase.from('workout_sessions').update({ completed_exercises: next }).eq('id', executionSessionId)
+  }
+
+  async function finishWorkoutSession(status: 'completed' | 'abandoned' = 'completed') {
+    if (supabase && executionSessionId) await supabase.from('workout_sessions').update({ status, completed_exercises: completedSets, finished_at: new Date().toISOString() }).eq('id', executionSessionId)
+    setExecutionSessionId(null)
+    setExecutionWorkout(null)
+    setRestRemaining(0)
+    setRestRunning(false)
+  }
+
+
 
   if (!authReady || (session && !profileReady)) {
     return <main className="auth-shell"><div className="loading-screen">Preparando sua experiência VYORA...</div></main>

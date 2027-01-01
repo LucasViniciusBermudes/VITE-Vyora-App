@@ -7,7 +7,6 @@ import {
   Activity,
   ChevronRight,
   Clock3,
-  ImageOff,
   Save,
   Utensils,
   CalendarDays,
@@ -56,7 +55,7 @@ type WorkoutSession = {
   exercises: WorkoutExercise[]
   notes: string
 }
-type CatalogExercise = { id: string; name: string; muscle_group: string; equipment: string[]; instructions: string | null; image_url: string | null; video_url: string | null }
+type CatalogExercise = { id: string; name: string; muscle_group: string; equipment: string[]; instructions: string | null }
 type GeneratedWorkout = {
   title: string
   objective: string
@@ -120,110 +119,6 @@ const emptyForm: OnboardingForm = {
   wants_ai: '',
 }
 
-type WgerImage = { image: string; license_title?: string; license_author?: string; license_author_url?: string; license_object_url?: string; is_main?: boolean }
-type WgerExerciseInfo = { images?: WgerImage[]; results?: { images?: WgerImage[] }[] }
-const wgerImageCache = new Map<string, Promise<WgerImage | null>>()
-
-function normalizeExerciseName(value: string) {
-  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
-const exerciseAliases: Record<string, string> = {
-  'supino reto com barra': 'bench press',
-  'supino reto': 'bench press',
-  'supino inclinado com halteres': 'incline dumbbell bench press',
-  'supino inclinado': 'incline bench press',
-  'agachamento livre': 'barbell squat',
-  'agachamento': 'squat',
-  'levantamento terra': 'deadlift',
-  'remada curvada': 'bent over row',
-  'puxada alta': 'lat pulldown',
-  'desenvolvimento com halteres': 'dumbbell shoulder press',
-  'rosca direta': 'barbell curl',
-  'rosca alternada': 'alternate dumbbell curl',
-  'triceps pulley': 'triceps pushdown',
-  'triceps testa': 'lying triceps extension',
-  'cadeira extensora': 'leg extension',
-  'mesa flexora': 'lying leg curl',
-  'panturrilha em pe': 'standing calf raise',
-  'elevacao lateral': 'lateral raise',
-  'prancha': 'plank',
-  'flexao de braco': 'push up',
-}
-
-async function findWgerImage(exerciseName: string): Promise<WgerImage | null> {
-  const normalized = normalizeExerciseName(exerciseName)
-  const searchTerm = exerciseAliases[normalized] ?? exerciseName
-  const cacheKey = normalizeExerciseName(searchTerm)
-  const cached = wgerImageCache.get(cacheKey)
-  if (cached) return cached
-
-  const request = (async () => {
-    try {
-      // The legacy /exercise/search endpoint no longer provides reliable results.
-      // exerciseinfo supports fuzzy name search and returns images in the same response.
-      const url = new URL('https://wger.de/api/v2/exerciseinfo/')
-      url.searchParams.set('name__search', searchTerm)
-      url.searchParams.set('language__code', 'en')
-      url.searchParams.set('limit', '5')
-      const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } })
-      if (!response.ok) return null
-      const payload = await response.json() as WgerExerciseInfo
-      const exercises = payload.results ?? []
-      const images = exercises.flatMap((exercise) => exercise.images ?? [])
-      return images.find((image) => image.is_main && image.image) ?? images.find((image) => image.image) ?? null
-    } catch {
-      return null
-    }
-  })()
-  wgerImageCache.set(cacheKey, request)
-  return request
-}
-
-function ExerciseImage({ name }: { name: string }) {
-  const [catalogMedia, setCatalogMedia] = useState<{ image_url: string | null; video_url: string | null } | null>(null)
-  const [match, setMatch] = useState<WgerImage | null>(null)
-  const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    setCatalogMedia(null)
-    setMatch(null)
-    setFailed(false)
-
-    async function loadMedia() {
-      if (supabase) {
-        const { data } = await supabase.from('exercise_catalog')
-          .select('image_url, video_url')
-          .eq('normalized_name', normalizeExerciseName(name))
-          .maybeSingle()
-        if (!active) return
-        if (data?.video_url || data?.image_url) {
-          setCatalogMedia(data)
-          return
-        }
-      }
-
-      const image = await findWgerImage(name)
-      if (!active) return
-      if (image?.image) setMatch(image)
-      else setFailed(true)
-    }
-
-    void loadMedia()
-    return () => { active = false }
-  }, [name])
-
-  return (
-    <div className="exercise-visual">
-      {catalogMedia?.video_url ? <video controls playsInline preload="metadata" poster={catalogMedia.image_url ?? undefined}><source src={catalogMedia.video_url} /></video> : catalogMedia?.image_url ? <img src={catalogMedia.image_url} alt={name} loading="lazy" onError={() => setFailed(true)} /> : match ? <img src={match.image} alt={name} loading="lazy" onError={() => setFailed(true)} /> : <div className="exercise-visual-fallback"><ImageOff size={21} /><span>{failed ? 'Imagem indisponível' : 'Buscando demonstração'}</span></div>}
-      {match?.license_title && <small title={match.license_author ? `Imagem: ${match.license_author}` : 'Imagem do catálogo wger'}>
-        {match.license_object_url ? <a href={match.license_object_url} target="_blank" rel="noreferrer">{match.license_title}</a> : match.license_title}
-        {match.license_author && (match.license_author_url ? <> · <a href={match.license_author_url} target="_blank" rel="noreferrer">{match.license_author}</a></> : ` · ${match.license_author}`)}
-      </small>}
-    </div>
-  )
-}
 
 function App() {
   const [view, setView] = useState<View>('login')
@@ -661,7 +556,7 @@ function App() {
     if (!supabase || !session?.user) return
     let active = true
     setCatalogLoading(true)
-    supabase.from('exercise_catalog').select('id, name, muscle_group, equipment, instructions, image_url, video_url').eq('is_active', true).order('name').limit(300)
+    supabase.from('exercise_catalog').select('id, name, muscle_group, equipment, instructions').eq('is_active', true).order('name').limit(300)
       .then(({ data }) => { if (active) setExerciseCatalog((data ?? []) as CatalogExercise[]); if (active) setCatalogLoading(false) }, () => { if (active) setCatalogLoading(false) })
     return () => { active = false }
   }, [session?.user.id])
@@ -993,7 +888,6 @@ function App() {
                         <div className="workout-exercises">
                           {trainingSession.exercises.map((exercise, exerciseIndex) => (
                             <div className={completedExercises.includes(`${trainingSession.day}-${exercise.name}-${exerciseIndex}`) ? 'workout-exercise workout-exercise-with-image is-completed' : 'workout-exercise workout-exercise-with-image'} key={`${exercise.name}-${exerciseIndex}`}>
-                              <ExerciseImage name={exercise.name} />
                               <div className="workout-exercise-details">
                                 <div className="workout-exercise-title"><strong>{exercise.name}</strong><span>{exercise.sets} séries · {exercise.reps}</span></div>
                                 <p>{exercise.instructions}</p><small><Clock3 size={12} /> Descanso sugerido: {exercise.restSeconds}s</small>
@@ -1043,7 +937,7 @@ function App() {
             {(() => {
               const currentExercise = executionWorkout.sessions[0].exercises[executionExerciseIndex]
               if (!currentExercise) return <div className="execution-card"><h2>Treino concluído!</h2><p>Você passou por todos os exercícios desta sessão.</p><button type="button" className="workout-accept-button" onClick={() => finishWorkoutSession('completed')}>Finalizar sessão</button></div>
-              return <div className="execution-card"><span className="form-kicker">{executionWorkout.sessions[0].day} · {executionWorkout.sessions[0].focus}</span><h1>{currentExercise.name}</h1><p className="execution-instructions">{currentExercise.instructions}</p><div className="execution-media"><ExerciseImage name={currentExercise.name} /></div><div className="execution-prescription"><div><strong>{currentExercise.sets}</strong><span>SÉRIES</span></div><div><strong>{currentExercise.reps}</strong><span>REPETIÇÕES</span></div><div><strong>{currentExercise.restSeconds}s</strong><span>DESCANSO</span></div></div><div className="execution-set-list">{Array.from({ length: currentExercise.sets }, (_, index) => <button type="button" className={completedSets.includes(executionExerciseIndex + '-' + (index + 1)) ? 'execution-set done' : 'execution-set'} key={index} onClick={() => toggleExecutionSet(index + 1)}><span>Série {index + 1}</span><strong>{completedSets.includes(executionExerciseIndex + '-' + (index + 1)) ? 'Concluída' : 'Marcar série'}</strong></button>)}</div><div className="execution-rest"><div><TimerReset size={18} /><span>Descanso</span><strong>{Math.floor(restRemaining / 60).toString().padStart(2, '0')}:{(restRemaining % 60).toString().padStart(2, '0')}</strong></div><button type="button" onClick={() => { setRestRemaining(currentExercise.restSeconds); setRestRunning(true) }}><Play size={14} /> Iniciar descanso</button>{restRunning && <button type="button" onClick={() => setRestRunning(false)}><Pause size={14} /> Pausar</button>}</div><div className="execution-navigation"><button type="button" className="workout-discard-button" disabled={executionExerciseIndex === 0} onClick={() => setExecutionExerciseIndex((index) => Math.max(0, index - 1))}>Anterior</button><button type="button" className="workout-accept-button" onClick={() => { if (executionExerciseIndex + 1 >= executionWorkout.sessions[0].exercises.length) finishWorkoutSession('completed'); else { setExecutionExerciseIndex((index) => index + 1); setRestRunning(false); setRestRemaining(0) } }}>{executionExerciseIndex + 1 >= executionWorkout.sessions[0].exercises.length ? 'Concluir treino' : 'Próximo exercício'} <SkipForward size={15} /></button></div></div>
+              return <div className="execution-card"><span className="form-kicker">{executionWorkout.sessions[0].day} · {executionWorkout.sessions[0].focus}</span><h1>{currentExercise.name}</h1><p className="execution-instructions">{currentExercise.instructions}</p><div className="execution-prescription"><div><strong>{currentExercise.sets}</strong><span>SÉRIES</span></div><div><strong>{currentExercise.reps}</strong><span>REPETIÇÕES</span></div><div><strong>{currentExercise.restSeconds}s</strong><span>DESCANSO</span></div></div><div className="execution-set-list">{Array.from({ length: currentExercise.sets }, (_, index) => <button type="button" className={completedSets.includes(executionExerciseIndex + '-' + (index + 1)) ? 'execution-set done' : 'execution-set'} key={index} onClick={() => toggleExecutionSet(index + 1)}><span>Série {index + 1}</span><strong>{completedSets.includes(executionExerciseIndex + '-' + (index + 1)) ? 'Concluída' : 'Marcar série'}</strong></button>)}</div><div className="execution-rest"><div><TimerReset size={18} /><span>Descanso</span><strong>{Math.floor(restRemaining / 60).toString().padStart(2, '0')}:{(restRemaining % 60).toString().padStart(2, '0')}</strong></div><button type="button" onClick={() => { setRestRemaining(currentExercise.restSeconds); setRestRunning(true) }}><Play size={14} /> Iniciar descanso</button>{restRunning && <button type="button" onClick={() => setRestRunning(false)}><Pause size={14} /> Pausar</button>}</div><div className="execution-navigation"><button type="button" className="workout-discard-button" disabled={executionExerciseIndex === 0} onClick={() => setExecutionExerciseIndex((index) => Math.max(0, index - 1))}>Anterior</button><button type="button" className="workout-accept-button" onClick={() => { if (executionExerciseIndex + 1 >= executionWorkout.sessions[0].exercises.length) finishWorkoutSession('completed'); else { setExecutionExerciseIndex((index) => index + 1); setRestRunning(false); setRestRemaining(0) } }}>{executionExerciseIndex + 1 >= executionWorkout.sessions[0].exercises.length ? 'Concluir treino' : 'Próximo exercício'} <SkipForward size={15} /></button></div></div>
             })()}
             {executionError && <p className="feedback error-feedback">{executionError}</p>}
           </section>

@@ -555,3 +555,27 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
 .nutrition-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 @media(max-width:520px){.nutrition-form-grid{grid-template-columns:1fr;}.nutrition-professional-form{padding:17px;}}
 
+
+
+/* Simplified workout dashboard */
+.workouts-toolbar { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; width:100%; margin-bottom:18px; padding:22px 24px; border:1px solid var(--line); border-radius:12px; background:#1b2121; }
+.workouts-toolbar h1 { margin:7px 0 5px; color:#edf5ef; font-size:clamp(24px,3vw,34px); line-height:1.12; letter-spacing:-.045em; }
+.workouts-toolbar p { margin:0; color:#98a69d; font-size:11px; }
+.workouts-toolbar-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.ai-workout-options { width:100%; margin:0 0 18px; border:1px solid var(--line); border-radius:10px; background:#1a2020; }
+.ai-workout-options summary { display:flex; align-items:center; gap:9px; padding:14px 16px; color:#c9d7ce; font-size:11px; font-weight:700; cursor:pointer; list-style:none; }
+.ai-workout-options summary::-webkit-details-marker { display:none; }
+.ai-workout-options summary svg:last-child { margin-left:auto; transition:transform .2s ease; }
+.ai-workout-options[open] summary svg:last-child { transform:rotate(180deg); }
+.ai-workout-options-content { padding:0 16px 16px; }
+.accordion-trigger { width:100%; border:0; text-align:left; cursor:pointer; background:transparent; color:inherit; }
+.accordion-trigger > div { flex:1; min-width:0; }
+.accordion-trigger small { display:block; margin-top:4px; color:#839188; font-size:9px; }
+.accordion-chevron { color:#8a9a90; transition:transform .2s ease; }
+.accordion-chevron.is-open { transform:rotate(180deg); color:var(--mint); }
+.workout-session-card:has(.accordion-trigger) { overflow:hidden; }
+@media(max-width:620px) {
+ .workouts-toolbar { align-items:flex-start; flex-direction:column; padding:18px; }
+ .workouts-toolbar-actions { width:100%; }
+ .workouts-toolbar-actions button { flex:1; justify-content:center; }
+}

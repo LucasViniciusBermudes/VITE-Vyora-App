@@ -579,3 +579,59 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
  .workouts-toolbar-actions { width:100%; }
  .workouts-toolbar-actions button { flex:1; justify-content:center; }
 }
+
+
+/* Compact workout dashboard: single column, tighter cards and inline actions. */
+.trial-layout, .app-section-page.app-tab-content:has(.workouts-toolbar) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  width: min(100%, 980px);
+  margin-inline: auto;
+}
+.workouts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  min-height: 0;
+}
+.workouts-toolbar h1 { margin: 3px 0 4px; font-size: clamp(1.45rem, 3vw, 2rem); }
+.workouts-toolbar p { margin: 0; font-size: .88rem; }
+.workouts-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-workout-options { width: 100%; margin: 0; }
+.ai-workout-options > summary {
+  display: flex; align-items: center; gap: 9px; min-height: 48px;
+  padding: 11px 15px; cursor: pointer; list-style: none;
+}
+.ai-workout-options > summary::-webkit-details-marker { display: none; }
+.ai-workout-options-content { padding: 0 15px 14px; }
+.ai-workout-options-content .trial-profile-chips { margin: 0 0 10px; }
+.ai-workout-options-content .workout-feedback-input { min-height: 68px; }
+.ai-workout-options-content .trial-generate-button { margin-top: 9px; }
+.trial-content, .workout-result, .workout-sessions { width: 100%; }
+.workout-result { display: flex; flex-direction: column; gap: 12px; }
+.workout-result-heading { padding: 15px 17px; }
+.workout-result-heading h2 { margin: 5px 0 3px; font-size: 1.25rem; }
+.workout-result-heading p { margin: 0; font-size: .88rem; }
+.workout-execution-summary { margin: 0; padding: 9px 12px; }
+.workout-sessions { display: flex; flex-direction: column; gap: 8px; }
+.workout-session-card { padding: 0; }
+.accordion-trigger { min-height: 68px; padding: 11px 14px; }
+.accordion-trigger .workout-session-number { width: 34px; height: 34px; font-size: .78rem; }
+.accordion-trigger h3 { margin: 2px 0; font-size: .98rem; }
+.accordion-trigger small { font-size: .75rem; }
+.workout-exercises { padding: 3px 14px 10px; }
+.workout-exercise { padding: 10px 0; }
+.workout-session-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 14px 13px; }
+.workout-session-actions button { min-height: 38px; padding: 8px 12px; font-size: .82rem; }
+.workout-disclaimer { margin: 0; font-size: .76rem; }
+@media (max-width: 640px) {
+  .workouts-toolbar { align-items: flex-start; flex-direction: column; padding: 14px; }
+  .workouts-toolbar-actions { width: 100%; }
+  .workouts-toolbar-actions button { flex: 1; justify-content: center; }
+  .workout-session-actions { flex-direction: column; }
+  .workout-session-actions button { width: 100%; justify-content: center; }
+}

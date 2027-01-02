@@ -604,13 +604,15 @@ function App() {
     return () => window.clearInterval(timer)
   }, [restRunning, restRemaining])
 
-  const openWorkoutEditor = (source?: GeneratedWorkout) => {
-    const draft = source ? structuredClone(source) : { title: 'Minha programação', objective: 'Treino personalizado', sessions: [{ day: 'Dia 1', focus: 'Treino completo', exercises: [], notes: '' }], safetyNotes: [] }
+  const openWorkoutEditor = (source?: GeneratedWorkout, sessionIndex = 0) => {
+    const draft = source ? structuredClone(source) : { title: 'Minha programação', objective: 'Treino personalizado', sessions: [{ day: 'Treino 1', focus: 'Treino completo', exercises: [], notes: '' }], safetyNotes: [] }
+    draft.sessions = draft.sessions.map((item, index) => ({ ...item, day: `Treino ${index + 1}` }))
+    const selectedIndex = Math.min(sessionIndex, Math.max(0, draft.sessions.length - 1))
     setEditingWorkoutDraft(draft)
     setManualWorkoutTitle(draft.title)
-    setManualSessionDay(draft.sessions[0]?.day ?? 'Dia 1')
-    setManualSessionFocus(draft.sessions[0]?.focus ?? 'Treino completo')
-    setEditingSessionIndex(0)
+    setManualSessionDay(draft.sessions[selectedIndex]?.day ?? `Treino ${selectedIndex + 1}`)
+    setManualSessionFocus(draft.sessions[selectedIndex]?.focus ?? 'Treino completo')
+    setEditingSessionIndex(selectedIndex)
     setExerciseSearch('')
     setShowWorkoutEditor(true)
   }
@@ -662,12 +664,13 @@ function App() {
     setActiveTab('workouts')
   }
 
-  async function startWorkoutSession(trainingSession: WorkoutSession) {
+  async function startWorkoutSession(trainingSession: WorkoutSession, sessionIndex: number) {
     if (!supabase || !session?.user || !displayedWorkout) return
+    const normalizedSession = { ...trainingSession, day: `Treino ${sessionIndex + 1}` }
     setExecutionError('')
-    const { data, error: issue } = await supabase.from('workout_sessions').insert({ user_id: session.user.id, workout_plan_id: workoutId ?? null, workout_title: displayedWorkout.title, session_day: trainingSession.day, workout_snapshot: { ...displayedWorkout, sessions: [trainingSession] } }).select('id').single()
+    const { data, error: issue } = await supabase.from('workout_sessions').insert({ user_id: session.user.id, workout_plan_id: workoutId ?? null, workout_title: displayedWorkout.title, session_day: normalizedSession.day, workout_snapshot: { ...displayedWorkout, sessions: [normalizedSession] } }).select('id').single()
     if (issue || !data) { setExecutionError('Não foi possível iniciar e salvar esta sessão. Tente novamente.'); return }
-    setExecutionWorkout({ ...displayedWorkout, sessions: [trainingSession] })
+    setExecutionWorkout({ ...displayedWorkout, sessions: [normalizedSession] })
     setExecutionExerciseIndex(0)
     setCompletedSets([])
     setExecutionSessionId(data.id)
@@ -858,8 +861,8 @@ function App() {
                 <p>{displayedWorkout ? 'Consulte suas sessões ou personalize seu treino.' : 'Você ainda não tem um treino. Crie sua primeira programação.'}</p>
               </div>
               <div className="workouts-toolbar-actions">
-                <button type="button" className="workout-accept-button" onClick={() => openWorkoutEditor()}><Plus size={15} /> Novo treino</button>
-                {activeWorkout && !workout && <button type="button" className="workout-discard-button" onClick={() => openWorkoutEditor(activeWorkout)}><Pencil size={14} /> Editar treino</button>}
+                <button type="button" className="workout-accept-button" onClick={() => openWorkoutEditor()}><Plus size={15} /> Criar treino</button>
+                {activeWorkout && !workout && <button type="button" className="workout-discard-button" onClick={() => openWorkoutEditor(activeWorkout)}><Pencil size={14} /> Editar programação</button>}
               </div>
             </div>
             {onboarding.wants_ai && <details className="ai-workout-options">
@@ -887,7 +890,7 @@ function App() {
                   <div className="workout-sessions">
                     {displayedWorkout.sessions.map((trainingSession, index) => (
                       <article className="workout-session-card" key={`${trainingSession.day}-${index}`}>
-                        <button type="button" className="workout-session-heading accordion-trigger" aria-expanded={expandedWorkoutSession === index} onClick={() => setExpandedWorkoutSession((current) => current === index ? null : index)}><span className="workout-session-number">0{index + 1}</span><div><span className="detail-label">{trainingSession.day}</span><h3>{trainingSession.focus}</h3><small>{trainingSession.exercises.length} exercícios</small></div><ChevronDown size={18} className={expandedWorkoutSession === index ? 'accordion-chevron is-open' : 'accordion-chevron'} /></button>
+                        <button type="button" className="workout-session-heading accordion-trigger" aria-expanded={expandedWorkoutSession === index} onClick={() => setExpandedWorkoutSession((current) => current === index ? null : index)}><span className="workout-session-number">0{index + 1}</span><div><span className="detail-label">{`Treino ${index + 1}`}</span><h3>{trainingSession.focus}</h3><small>{trainingSession.exercises.length} exercícios</small></div><ChevronDown size={18} className={expandedWorkoutSession === index ? 'accordion-chevron is-open' : 'accordion-chevron'} /></button>
                         {expandedWorkoutSession === index && <div className="workout-exercises">
                           {trainingSession.exercises.map((exercise, exerciseIndex) => (
                             <div className={completedExercises.includes(`${trainingSession.day}-${exercise.name}-${exerciseIndex}`) ? 'workout-exercise workout-exercise is-completed' : 'workout-exercise workout-exercise'} key={`${exercise.name}-${exerciseIndex}`}>
@@ -904,7 +907,7 @@ function App() {
                             </div>
                           ))}
                         </div>}
-                        {expandedWorkoutSession === index && <><button type="button" className="start-session-button" onClick={() => startWorkoutSession(trainingSession)}><Play size={16} fill="currentColor" /> Iniciar {trainingSession.day}</button>{trainingSession.notes && <p className="workout-session-note">{trainingSession.notes}</p>}</>}
+                        {expandedWorkoutSession === index && <><div className="workout-session-actions"><button type="button" className="workout-discard-button" onClick={() => openWorkoutEditor(displayedWorkout, index)}><Pencil size={14} /> Editar treino {index + 1}</button><button type="button" className="start-session-button" onClick={() => startWorkoutSession(trainingSession, index)}><Play size={16} fill="currentColor" /> Iniciar treino {index + 1}</button></div>{trainingSession.notes && <p className="workout-session-note">{trainingSession.notes}</p>}</>}
                       </article>
                     ))}
                   </div>
@@ -922,14 +925,14 @@ function App() {
             <div className="app-page-heading"><span className="form-kicker">EDITOR DE TREINO</span><h1>Monte sua<br /><span>programação.</span></h1><p>Use o catálogo, personalize os exercícios e salve sua programação.</p></div>
             <div className="workout-editor-card">
               <label>Nome da programação<input value={manualWorkoutTitle} onChange={(event) => setManualWorkoutTitle(event.target.value)} maxLength={100} /></label>
-              <div className="editor-session-tabs">{editingWorkoutDraft.sessions.map((item, index) => <button type="button" className={editingSessionIndex === index ? 'active' : ''} key={index} onClick={() => { setEditingSessionIndex(index); setManualSessionDay(item.day); setManualSessionFocus(item.focus) }}>{item.day}</button>)}<button type="button" onClick={() => { const next = [...editingWorkoutDraft.sessions, { day: 'Dia ' + (editingWorkoutDraft.sessions.length + 1), focus: 'Novo treino', exercises: [], notes: '' }]; setEditingWorkoutDraft({ ...editingWorkoutDraft, sessions: next }); setEditingSessionIndex(next.length - 1); setManualSessionDay(next[next.length - 1].day); setManualSessionFocus(next[next.length - 1].focus) }}><Plus size={14} /> Dia</button></div>
-              <div className="editor-session-fields"><label>Dia / identificação<input value={manualSessionDay} onChange={(event) => { setManualSessionDay(event.target.value); updateEditingSession({ day: event.target.value }) }} /></label><label>Foco do treino<input value={manualSessionFocus} onChange={(event) => { setManualSessionFocus(event.target.value); updateEditingSession({ focus: event.target.value }) }} /></label></div>
+              <div className="editor-session-tabs">{editingWorkoutDraft.sessions.map((item, index) => <button type="button" className={editingSessionIndex === index ? 'active' : ''} key={index} onClick={() => { setEditingSessionIndex(index); setManualSessionDay(item.day); setManualSessionFocus(item.focus) }}>{`Treino ${index + 1}`}</button>)}<button type="button" onClick={() => { const next = [...editingWorkoutDraft.sessions, { day: 'Treino ' + (editingWorkoutDraft.sessions.length + 1), focus: 'Novo treino', exercises: [], notes: '' }]; setEditingWorkoutDraft({ ...editingWorkoutDraft, sessions: next }); setEditingSessionIndex(next.length - 1); setManualSessionDay(next[next.length - 1].day); setManualSessionFocus(next[next.length - 1].focus) }}><Plus size={14} /> Treino</button></div>
+              <div className="editor-session-fields"><label>Identificação<input value={manualSessionDay} onChange={(event) => { setManualSessionDay(event.target.value); updateEditingSession({ day: event.target.value }) }} /></label><label>Foco do treino<input value={manualSessionFocus} onChange={(event) => { setManualSessionFocus(event.target.value); updateEditingSession({ focus: event.target.value }) }} /></label></div>
               <div className="editor-exercise-list">{editingWorkoutDraft.sessions[editingSessionIndex]?.exercises.map((item, index) => <div className="editor-exercise-row" key={index}><div className="editor-exercise-main"><strong>{item.name}</strong><div className="editor-exercise-fields"><label>Séries<input type="number" min="1" max="20" value={item.sets} onChange={(event) => updateEditingSession({ exercises: editingWorkoutDraft.sessions[editingSessionIndex].exercises.map((exercise, i) => i === index ? { ...exercise, sets: Math.max(1, Number(event.target.value)) } : exercise) })} /></label><label>Repetições<input value={item.reps} onChange={(event) => updateEditingSession({ exercises: editingWorkoutDraft.sessions[editingSessionIndex].exercises.map((exercise, i) => i === index ? { ...exercise, reps: event.target.value } : exercise) })} /></label><label>Descanso (s)<input type="number" min="0" max="600" value={item.restSeconds} onChange={(event) => updateEditingSession({ exercises: editingWorkoutDraft.sessions[editingSessionIndex].exercises.map((exercise, i) => i === index ? { ...exercise, restSeconds: Math.max(0, Number(event.target.value)) } : exercise) })} /></label></div></div><button type="button" aria-label={'Remover ' + item.name} onClick={() => updateEditingSession({ exercises: editingWorkoutDraft.sessions[editingSessionIndex].exercises.filter((_, i) => i !== index) })}><X size={16} /></button></div>)}</div>
               <div className="catalog-panel"><div className="catalog-heading"><div><span className="form-kicker">CATÁLOGO VYORA</span><h2>Adicionar exercício</h2></div><span>{catalogLoading ? 'Carregando...' : exerciseCatalog.length + ' exercícios'}</span></div><div className="catalog-search"><Search size={16} /><input value={exerciseSearch} onChange={(event) => setExerciseSearch(event.target.value)} placeholder="Buscar por nome ou grupo muscular" /></div>
                 <div className="catalog-results">{exerciseCatalog.filter((item) => (item.name + ' ' + item.muscle_group + ' ' + item.equipment.join(' ')).toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(exerciseSearch.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, ''))).slice(0, 12).map((item) => <button type="button" className="catalog-result" key={item.id} onClick={() => addCatalogExercise(item)}><span><strong>{item.name}</strong><small>{item.muscle_group} · {item.equipment.join(', ') || 'Sem equipamento definido'}</small></span><Plus size={16} /></button>)}{!catalogLoading && exerciseCatalog.length === 0 && <p className="catalog-empty">O catálogo está sendo preparado. Você já pode adicionar exercícios personalizados abaixo.</p>}</div>
                 <div className="custom-exercise-row"><input value={suggestionName} onChange={(event) => setSuggestionName(event.target.value)} placeholder="Não encontrou? Digite um exercício" /><button type="button" onClick={addCustomExercise} disabled={!suggestionName.trim()}><Plus size={15} /> Adicionar</button><button type="button" className="suggest-exercise-button" onClick={submitExerciseSuggestion} disabled={!suggestionName.trim()}>Sugerir à VYORA</button></div>{suggestionMessage && <p className="profile-save-message">{suggestionMessage}</p>}
               </div>
-              <div className="editor-footer-actions"><button type="button" className="workout-discard-button" onClick={() => setShowWorkoutEditor(false)}>Cancelar</button><button type="button" className="workout-accept-button" onClick={saveManualWorkout} disabled={savingManualWorkout}>{savingManualWorkout ? 'Salvando...' : 'Salvar como nova versão'}</button></div>
+              <div className="editor-footer-actions"><button type="button" className="workout-discard-button" onClick={() => setShowWorkoutEditor(false)}>Cancelar</button><button type="button" className="workout-accept-button" onClick={saveManualWorkout} disabled={savingManualWorkout}>{savingManualWorkout ? 'Salvando...' : 'Salvar alterações'}</button></div>
             </div>
           </section>
         )}

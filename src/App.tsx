@@ -863,18 +863,18 @@ function App() {
               <div className="workouts-toolbar-actions">
                 <button type="button" className="workout-accept-button" onClick={() => openWorkoutEditor()}><Plus size={15} /> Criar treino</button>
                 {activeWorkout && !workout && <button type="button" className="workout-discard-button" onClick={() => openWorkoutEditor(activeWorkout)}><Pencil size={14} /> Editar programação</button>}
+                {onboarding.wants_ai && <details className="ai-workout-options ai-workout-options-inline">
+                  <summary><Sparkles size={16} /> Criar ou ajustar com VYORA AI <ChevronDown size={15} /></summary>
+                  <div className="ai-workout-options-content">
+                    <div className="trial-profile-chips"><span><Target size={14} /> {goalLabels[onboarding.goal]}</span><span><CalendarDays size={14} /> {onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</span><span><MapPin size={14} /> {locationLabels[onboarding.training_location]}</span></div>
+                    <label className="workout-feedback-label" htmlFor="workout-feedback">O que você gostaria de ajustar? <span>OPCIONAL</span></label>
+                    <textarea id="workout-feedback" className="workout-feedback-input" value={workoutFeedback} onChange={(event) => setWorkoutFeedback(event.target.value.slice(0, 600))} maxLength={600} placeholder="Ex.: dar mais atenção aos braços ou trocar algum exercício." />
+                    <button className="submit-button trial-generate-button" type="button" onClick={handleGenerateWorkout} disabled={generatingWorkout || activatingWorkout}>{generatingWorkout ? 'Preparando...' : displayedWorkout ? 'Gerar nova versão' : 'Gerar meu treino'} <Sparkles size={17} /></button>
+                    {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
+                  </div>
+                </details>}
               </div>
             </div>
-            {onboarding.wants_ai && <details className="ai-workout-options">
-              <summary><Sparkles size={16} /> Criar ou ajustar com a VYORA AI <ChevronDown size={15} /></summary>
-              <div className="ai-workout-options-content">
-                <div className="trial-profile-chips"><span><Target size={14} /> {goalLabels[onboarding.goal]}</span><span><CalendarDays size={14} /> {onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</span><span><MapPin size={14} /> {locationLabels[onboarding.training_location]}</span></div>
-                <label className="workout-feedback-label" htmlFor="workout-feedback">O que você gostaria de ajustar? <span>OPCIONAL</span></label>
-                <textarea id="workout-feedback" className="workout-feedback-input" value={workoutFeedback} onChange={(event) => setWorkoutFeedback(event.target.value.slice(0, 600))} maxLength={600} placeholder="Ex.: dar mais atenção aos braços ou trocar algum exercício." />
-                <button className="submit-button trial-generate-button" type="button" onClick={handleGenerateWorkout} disabled={generatingWorkout || activatingWorkout}>{generatingWorkout ? 'Preparando...' : displayedWorkout ? 'Gerar nova versão' : 'Gerar meu treino'} <Sparkles size={17} /></button>
-                {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
-              </div>
-            </details>}
 
             <div className="trial-content">
               {generatingWorkout && <div className="trial-empty-state"><div className="trial-loader"><Sparkles size={23} /></div><h2>Montando sua programação</h2><p>Estamos organizando as sessões de acordo com seu perfil. Isso pode levar alguns instantes.</p></div>}

@@ -449,15 +449,9 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
 .profile-facts span { color: #718078; font-size: 8px; letter-spacing: .12em; margin-bottom: 7px; }
 .profile-facts strong { color: #dce8e1; font-size: 11px; }
 .profile-edit-onboarding { margin-top: 17px; }
-.workout-exercise-with-image { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 15px; align-items: center; }
-.exercise-visual { min-width: 0; }
-.exercise-visual img, .exercise-visual-fallback { width: 112px; height: 88px; object-fit: contain; border: 1px solid rgba(255,255,255,.07); border-radius: 8px; background: #171c1d; }
-.exercise-visual-fallback { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #69776f; }
 .exercise-visual-fallback span { font-size: 7px; }
-.exercise-visual > small { display: block; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #68766e; font-size: 7px; margin-top: 4px; }
 .workout-exercise-details { min-width: 0; }
 .workout-exercise-details > small { display: inline-flex; align-items: center; gap: 5px; }
-.exercise-image-credit { color: #66746c; font-size: 8px; line-height: 1.6; margin-top: 14px; }
 @media (max-width: 760px) {
   .vyora-app { padding-bottom: 104px; }
   .app-section-page { width: min(100% - 36px, 600px); padding: 38px 0 50px; }
@@ -466,10 +460,7 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
   .nutrition-preview-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
-  .workout-exercise-with-image { grid-template-columns: 84px minmax(0,1fr); gap: 11px; }
-  .exercise-visual img, .exercise-visual-fallback { width: 84px; height: 78px; }
-  .exercise-visual > small { max-width: 84px; }
-  .workout-exercise-title { align-items: flex-start; flex-direction: column; }
+        .workout-exercise-title { align-items: flex-start; flex-direction: column; }
   .profile-facts { grid-template-columns: 1fr; }
   .nutrition-intro-card, .profile-editor-card { padding: 20px; }
 }
@@ -524,9 +515,7 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
 .execution-card { width:min(100%,680px); margin:42px auto 0; padding:clamp(20px,4vw,38px); border:1px solid var(--line); border-radius:16px; background:#1d2223; }
 .execution-card h1 { margin:12px 0; color:#e9f2ec; font:650 clamp(28px,5vw,42px) 'Manrope',sans-serif; }
 .execution-card > p { color:#98a69d; font-size:11px; line-height:1.7; }
-.execution-media { display:flex; justify-content:center; padding:16px 0; }
-.execution-media .exercise-visual img,.execution-media .exercise-visual-fallback { width:min(100%,360px); height:230px; }
-.execution-prescription { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:12px 0 20px; }
+.execution-media .exercise-visual img,.execution-media .execution-prescription { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:12px 0 20px; }
 .execution-prescription > div { display:grid; gap:5px; padding:15px 8px; border:1px solid rgba(255,255,255,.06); border-radius:8px; background:#171c1d; text-align:center; }
 .execution-prescription strong { color:var(--mint); font:650 20px 'Manrope',sans-serif; }
 .execution-prescription span { color:#78867e; font-size:8px; letter-spacing:.1em; }
@@ -549,8 +538,7 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
  .custom-exercise-row input { grid-column:1/-1; }
  .execution-topbar { flex-wrap:wrap; }
  .execution-card { margin-top:24px; }
- .execution-media .exercise-visual img,.execution-media .exercise-visual-fallback { height:190px; }
- .execution-rest { align-items:flex-start; }
+ .execution-media .exercise-visual img,.execution-media  .execution-rest { align-items:flex-start; }
 }
 
 .editor-exercise-main { min-width:0; flex:1; }
@@ -568,6 +556,3 @@ h1 { font-size: clamp(46px, 5vw, 66px); letter-spacing: -.06em; }
 .nutrition-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 @media(max-width:520px){.nutrition-form-grid{grid-template-columns:1fr;}.nutrition-professional-form{padding:17px;}}
 
-.exercise-visual video { width:112px; height:88px; object-fit:contain; border:1px solid rgba(255,255,255,.07); border-radius:8px; background:#171c1d; }
-.execution-media .exercise-visual video { width:min(100%,360px); height:230px; }
-@media(max-width:520px){.exercise-visual video{width:84px;height:78px}.execution-media .exercise-visual video{height:190px}}

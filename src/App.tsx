@@ -134,6 +134,7 @@ function App() {
   const [onboardingError, setOnboardingError] = useState('')
   const [workout, setWorkout] = useState<GeneratedWorkout | null>(null)
   const [activeWorkout, setActiveWorkout] = useState<GeneratedWorkout | null>(null)
+  const [expandedWorkoutSession, setExpandedWorkoutSession] = useState<number | null>(null)
   const [workoutId, setWorkoutId] = useState<string | null>(null)
   const [workoutVersion, setWorkoutVersion] = useState<number | null>(null)
   const [pendingWorkoutVersion, setPendingWorkoutVersion] = useState<number | null>(null)
@@ -849,26 +850,27 @@ function App() {
 
         {activeTab === 'workouts' && !executionSessionId && !showWorkoutEditor && (
           <section className={onboarding.wants_ai ? 'trial-layout app-tab-content' : 'app-section-page app-tab-content'}>
-            <div className="trial-heading">
-              <div className="welcome-icon"><Dumbbell size={24} /></div>
-              <span className="form-kicker">{onboarding.wants_ai ? 'SUA ROTINA · VYORA INTELLIGENCE' : 'SUA ROTINA · MINHA PROGRAMAÇÃO'}</span>
-              <h1>Seu próximo passo<br /><span>começa aqui.</span></h1>
-              <p>Monte sua programação manualmente, personalize uma base ou receba uma sugestão da VYORA AI.</p><div className="manual-workout-actions"><button type="button" className="workout-accept-button" onClick={() => openWorkoutEditor()}><Plus size={15} /> Criar treino manual</button>{activeWorkout && <button type="button" className="workout-discard-button" onClick={() => openWorkoutEditor(activeWorkout)}><Pencil size={14} /> Editar minha base</button>}</div>{onboarding.wants_ai && <>
-              <div className="trial-profile-chips">
-                <span><Target size={14} /> {goalLabels[onboarding.goal]}</span>
-                <span><CalendarDays size={14} /> {onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</span>
-                <span><MapPin size={14} /> {locationLabels[onboarding.training_location]}</span>
+            <div className="workouts-toolbar">
+              <div>
+                <span className="form-kicker">SUA ROTINA</span>
+                <h1>{displayedWorkout ? 'Minha programação' : 'Vamos começar?'}</h1>
+                <p>{displayedWorkout ? 'Consulte suas sessões ou personalize seu treino.' : 'Você ainda não tem um treino. Crie sua primeira programação.'}</p>
               </div>
-              <label className="workout-feedback-label" htmlFor="workout-feedback">O que você gostaria de ajustar? <span>OPCIONAL</span></label>
-              <textarea id="workout-feedback" className="workout-feedback-input" value={workoutFeedback} onChange={(event) => setWorkoutFeedback(event.target.value.slice(0, 600))} maxLength={600} placeholder="Ex.: quero dar mais atenção aos braços ou trocar exercícios que exigem equipamentos que não tenho." />
-              <small className="workout-feedback-count">{workoutFeedback.length}/600 caracteres</small>
-              <button className="submit-button trial-generate-button" type="button" onClick={handleGenerateWorkout} disabled={generatingWorkout || activatingWorkout}>
-                {generatingWorkout ? 'Preparando nova versão...' : workout ? 'Gerar outra versão' : activeWorkout ? 'Ajustar meu treino' : 'Gerar meu treino'}
-                {!generatingWorkout && <Sparkles size={17} />}
-              </button>
-              {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
-              <p className="onboarding-privacy"><LockKeyhole size={12} /> O modelo recebe seu perfil de treino e o ajuste solicitado; evite incluir dados pessoais.</p></>}
+              <div className="workouts-toolbar-actions">
+                <button type="button" className="workout-accept-button" onClick={() => openWorkoutEditor()}><Plus size={15} /> Novo treino</button>
+                {activeWorkout && !workout && <button type="button" className="workout-discard-button" onClick={() => openWorkoutEditor(activeWorkout)}><Pencil size={14} /> Editar treino</button>}
+              </div>
             </div>
+            {onboarding.wants_ai && <details className="ai-workout-options">
+              <summary><Sparkles size={16} /> Criar ou ajustar com a VYORA AI <ChevronDown size={15} /></summary>
+              <div className="ai-workout-options-content">
+                <div className="trial-profile-chips"><span><Target size={14} /> {goalLabels[onboarding.goal]}</span><span><CalendarDays size={14} /> {onboarding.training_days} {onboarding.training_days === 1 ? 'dia' : 'dias'} por semana</span><span><MapPin size={14} /> {locationLabels[onboarding.training_location]}</span></div>
+                <label className="workout-feedback-label" htmlFor="workout-feedback">O que você gostaria de ajustar? <span>OPCIONAL</span></label>
+                <textarea id="workout-feedback" className="workout-feedback-input" value={workoutFeedback} onChange={(event) => setWorkoutFeedback(event.target.value.slice(0, 600))} maxLength={600} placeholder="Ex.: dar mais atenção aos braços ou trocar algum exercício." />
+                <button className="submit-button trial-generate-button" type="button" onClick={handleGenerateWorkout} disabled={generatingWorkout || activatingWorkout}>{generatingWorkout ? 'Preparando...' : displayedWorkout ? 'Gerar nova versão' : 'Gerar meu treino'} <Sparkles size={17} /></button>
+                {workoutError && <div className="feedback error-feedback" role="alert">{workoutError}</div>}
+              </div>
+            </details>}
 
             <div className="trial-content">
               {generatingWorkout && <div className="trial-empty-state"><div className="trial-loader"><Sparkles size={23} /></div><h2>Montando sua programação</h2><p>Estamos organizando as sessões de acordo com seu perfil. Isso pode levar alguns instantes.</p></div>}
@@ -884,8 +886,8 @@ function App() {
                   <div className="workout-sessions">
                     {displayedWorkout.sessions.map((trainingSession, index) => (
                       <article className="workout-session-card" key={`${trainingSession.day}-${index}`}>
-                        <div className="workout-session-heading"><span className="workout-session-number">0{index + 1}</span><div><span className="detail-label">{trainingSession.day}</span><h3>{trainingSession.focus}</h3></div></div>
-                        <div className="workout-exercises">
+                        <button type="button" className="workout-session-heading accordion-trigger" aria-expanded={expandedWorkoutSession === index} onClick={() => setExpandedWorkoutSession((current) => current === index ? null : index)}><span className="workout-session-number">0{index + 1}</span><div><span className="detail-label">{trainingSession.day}</span><h3>{trainingSession.focus}</h3><small>{trainingSession.exercises.length} exercícios</small></div><ChevronDown size={18} className={expandedWorkoutSession === index ? 'accordion-chevron is-open' : 'accordion-chevron'} /></button>
+                        {expandedWorkoutSession === index && <div className="workout-exercises">
                           {trainingSession.exercises.map((exercise, exerciseIndex) => (
                             <div className={completedExercises.includes(`${trainingSession.day}-${exercise.name}-${exerciseIndex}`) ? 'workout-exercise workout-exercise is-completed' : 'workout-exercise workout-exercise'} key={`${exercise.name}-${exerciseIndex}`}>
                               <div className="workout-exercise-details">
@@ -900,8 +902,8 @@ function App() {
                               </div>
                             </div>
                           ))}
-                        </div>
-                        <button type="button" className="start-session-button" onClick={() => startWorkoutSession(trainingSession)}><Play size={16} fill="currentColor" /> Iniciar {trainingSession.day}</button>{trainingSession.notes && <p className="workout-session-note">{trainingSession.notes}</p>}
+                        </div>}
+                        {expandedWorkoutSession === index && <><button type="button" className="start-session-button" onClick={() => startWorkoutSession(trainingSession)}><Play size={16} fill="currentColor" /> Iniciar {trainingSession.day}</button>{trainingSession.notes && <p className="workout-session-note">{trainingSession.notes}</p>}</>}
                       </article>
                     ))}
                   </div>
